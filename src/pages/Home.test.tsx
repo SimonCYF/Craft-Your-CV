@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Home from './Home';
@@ -32,6 +32,21 @@ function setup(items: StoredResume[]) {
 }
 
 describe('Home', () => {
+  it('opens Job Match for an advert on a tailored copy and preserves the current title', async () => {
+    const { user, onCreate, onReview } = setup(list);
+    await user.click(screen.getByRole('button', { name: /My resumes/ }));
+    await user.click(screen.getAllByRole('button', { name: 'Tailor' })[0]);
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Which role is this version for?'), 'Data Analyst');
+    const advert = 'Requirements:\n- Experience with SQL and Excel';
+    await user.type(within(dialog).getByLabelText('Job advert (optional)'), advert);
+    await user.click(within(dialog).getByRole('button', { name: 'Compare with job advert' }));
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ profile: expect.objectContaining({ title: list[0].resume.profile.title }) }),
+      'Backend CV – Data Analyst', false, { masterId: 'a', target: 'Data Analyst', jobAdvert: advert },
+    );
+    expect(onReview).toHaveBeenCalledWith('new');
+  });
   it('Craft my resume opens the Start screen, which starts blank by default', async () => {
     const { user, onCreate } = setup([]);
     await user.click(screen.getAllByRole('button', { name: 'Craft my resume' })[0]);

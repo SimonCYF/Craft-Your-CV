@@ -11,7 +11,7 @@ import Review from '@/pages/Review';
 
 export type SaveState = 'saved' | 'saving' | 'failed';
 
-const routeId = () => (location.hash.startsWith('#/edit/') ? location.hash.slice(7) : null);
+const routeId = () => (location.hash.startsWith('#/edit/') ? location.hash.slice(7).split('?')[0] : null);
 /** null when not on the review page; otherwise the resume to review ('' for none picked) */
 const reviewRoute = () => (/^#\/review(\/|$)/.test(location.hash) ? location.hash.slice(9) : null);
 function Shell() {
@@ -57,8 +57,9 @@ function Shell() {
     return () => window.clearTimeout(timer);
   }, [list, say]);
 
-  const go = (id: string | null) => {
-    location.hash = id ? '#/edit/' + id : '#/';
+  const go = (id: string | null, sectionId?: string, entryIndex?: number) => {
+    const target = sectionId ? '?' + new URLSearchParams({ section: sectionId, entry: String(entryIndex ?? 0) }) : '';
+    location.hash = id ? '#/edit/' + id + target : '#/';
     window.scrollTo(0, 0);
   };
   const goReview = (id?: string) => {
@@ -66,14 +67,14 @@ function Shell() {
     window.scrollTo(0, 0);
   };
 
-  const create = useCallback((resume: Resume, name: string, open = true, extra?: Pick<StoredResume, 'masterId' | 'target'>) => {
+  const create = useCallback((resume: Resume, name: string, open = true, extra?: Pick<StoredResume, 'masterId' | 'target' | 'jobAdvert' | 'quickStep'>) => {
     const item: StoredResume = { id: newId(), name, updatedAt: Date.now(), resume, ...extra };
     setList((l) => [item, ...(l ?? [])]);
     if (open) go(item.id);
     return item.id;
   }, []);
   const update = useCallback(
-    (id: string, patch: Partial<Pick<StoredResume, 'name' | 'resume'>>) => {
+    (id: string, patch: Partial<Pick<StoredResume, 'name' | 'resume' | 'quickStep' | 'jobAdvert'>>) => {
       setList((l) =>
         (l ?? []).map((r) => (r.id === id ? { ...r, ...patch, updatedAt: Date.now() } : r)),
       );
@@ -88,7 +89,7 @@ function Shell() {
   if (list === null) return <p className="p-8 text-muted">{t('Loading your resumes…')}</p>;
 
   if (reviewId !== null) {
-    return <Review list={list} initialId={reviewId || null} onBack={() => go(null)} onCreate={create} onUpdate={update} />;
+    return <Review key={reviewId} list={list} initialId={reviewId || null} onBack={() => go(null)} onCreate={create} onUpdate={update} onEdit={go} />;
   }
 
   const current = openId ? list.find((r) => r.id === openId) : undefined;
@@ -112,6 +113,7 @@ function Shell() {
       </div>
     );
   }
+  const editTarget = new URLSearchParams(location.hash.split('?')[1]);
   return current ? (
     <Editor
       key={current.id}
@@ -120,6 +122,8 @@ function Shell() {
       onChange={(patch) => update(current.id, patch)}
       onBack={() => go(null)}
       onReview={() => goReview(current.id)}
+      initialSection={editTarget.get('section')}
+      initialEntry={Number(editTarget.get('entry'))}
     />
   ) : (
     <Home list={list} onCreate={create} onOpen={go} onRemove={remove} onReview={goReview} />

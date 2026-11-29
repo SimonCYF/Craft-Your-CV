@@ -85,7 +85,7 @@ export function generateCoverLetter(resume: Resume, ad: string, match: MatchRepo
   if (!ad.trim()) notes.push('Paste the job advert in box 2 so the letter can quote the skills and experience that fit it.');
   const missing = (match?.missingTechnical ?? []).filter((m) => m.required).slice(0, 4).map((m) => m.term);
   if (missing.length) notes.push(`The advert requires ${list(missing)}, which your resume does not show. The letter does not claim them. If you have them, add them to your resume first. If not, consider one sentence on how quickly you learn new tools, backed by an example.`);
-  if (match?.gaps.some((g) => /years of experience/i.test(g.title))) notes.push('You are below the years of experience the advert asks for. Lead with your strongest, most relevant achievement.');
+  if (match?.gaps.some((g) => /years of experience/i.test(g.title))) notes.push('Check which roles count toward the experience requirement. Lead with your strongest, most relevant achievement.');
   const w = wordCount(text);
   if (w > 380) notes.push(`The letter is ${w} words. Keep it to one page (about 250–350 words).`);
   notes.push('Read it aloud and change anything that does not sound like you. A letter that sounds personal beats a perfect template.');

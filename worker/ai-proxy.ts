@@ -61,11 +61,11 @@ export default {
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({ model: MODEL, max_tokens: 6000, system: PARSE_SYSTEM, messages: [{ role: 'user', content: `Resume text:\n\n${text}` }] }),
       });
-      if (!up.ok) { console.error('anthropic upstream', up.status, (await up.text()).slice(0, 300)); return reply({ error: 'upstream' }, up.status === 429 ? 429 : 502); }
+      if (!up.ok) { console.error('resume import upstream', up.status); return reply({ error: 'upstream' }, up.status === 429 ? 429 : 502); }
       const data = (await up.json()) as { content?: { type: string; text?: string }[] };
       const raw = data.content?.find((c) => c.type === 'text')?.text ?? '';
       try { return reply({ resume: JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) }); }
-      catch { console.error('parse failure', raw.slice(0, 300)); return reply({ error: 'parse' }, 502); }
+      catch { console.error('resume import parse failure'); return reply({ error: 'parse' }, 502); }
     }
 
     let input: { lines?: { text?: unknown; role?: unknown; issues?: unknown }[]; target?: unknown };
@@ -85,9 +85,8 @@ export default {
       body: JSON.stringify({ model: MODEL, max_tokens: 1800, system: SYSTEM, messages: [{ role: 'user', content: prompt }] }),
     });
     if (!res.ok) {
-      const detail = (await res.text()).slice(0, 300);
-      console.error('anthropic upstream', res.status, detail);   // visible in Workers Logs / wrangler tail
-      return reply({ error: 'upstream', status: res.status, detail }, res.status === 429 ? 429 : 502);
+      console.error('resume rewrite upstream', res.status);
+      return reply({ error: 'upstream', status: res.status }, res.status === 429 ? 429 : 502);
     }
 
     const data = (await res.json()) as { content?: { type: string; text?: string }[] };
@@ -96,6 +95,6 @@ export default {
     try {
       const arr = JSON.parse(json) as unknown[];
       return reply({ rewrites: lines.map((_, i) => (typeof arr[i] === 'string' ? arr[i] : '')) });
-    } catch { console.error('parse failure', raw.slice(0, 300)); return reply({ error: 'parse' }, 502); }
+    } catch { console.error('resume rewrite parse failure'); return reply({ error: 'parse' }, 502); }
   },
 };

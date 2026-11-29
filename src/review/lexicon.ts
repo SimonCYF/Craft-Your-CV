@@ -6,7 +6,7 @@ export const STRONG_VERBS = new Set((
 ).split(' '));
 
 /** Result words: a bullet that says what changed. */
-export const RESULT_WORDS = /\b(increas|reduc|sav(?:ed|ing)|grew|grow|improv|boost|cut|doubl|tripl|generat|earn|win|won|exceed|surpass|accelerat|decreas|eliminat|streamlin|rais|gain|achiev|deliver(?:ed)? (?:ahead|on time|under))/i;
+export const RESULT_WORDS = /\b(increas|reduc|sav(?:ed|ing)|grew|grow|improv|boost|cut|doubl|tripl|generat|earn|win|won|exceed|surpass|accelerat|decreas|eliminat|streamlin|rais|gain|achiev|deliver(?:ed)? (?:ahead|on time|under)|adopted (?:by|across)|without (?:any )?(?:findings|incidents|errors)|independently run)/i;
 
 /** A figure: number, percentage, currency, multiplier, or a size/time quantity. */
 export const HAS_METRIC = /(\d[\d,.]*\s?(%|x\b|k\b|m\b|million|billion|hours?|days?|weeks?|months?|users?|customers?|clients?|people|members|staff|units?|projects?|sites?|accounts?|leads?|orders?)|\b(RM|USD|SGD|MYR|EUR|GBP|US\$|S\$)\s?\d|[$£€¥]\s?\d|\b\d{2,}\b|%)/i;

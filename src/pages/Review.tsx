@@ -30,10 +30,11 @@ interface Props {
   initialId: string | null;
   onBack: () => void;
   onCreate: (resume: Resume, name: string, open?: boolean) => string;
-  onUpdate: (id: string, patch: { resume: Resume }) => void;
+  onUpdate: (id: string, patch: Partial<Pick<StoredResume, 'resume' | 'jobAdvert'>>) => void;
+  onEdit?: (id: string, sectionId?: string, entryIndex?: number) => void;
 }
 
-export default function Review({ list, initialId, onBack, onCreate, onUpdate }: Props) {
+export default function Review({ list, initialId, onBack, onCreate, onUpdate, onEdit }: Props) {
   const t = useT();
   const say = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -44,9 +45,10 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate }: 
   const [file, setFile] = useState<{ name: string; loaded: Loaded } | null>(null);
   const [busy, setBusy] = useState(false);
   const [pasted, setPasted] = useState('');
-  const [ad, setAd] = useState('');
+  const initialResume = list.find((r) => r.id === initialId);
+  const [ad, setAd] = useState(initialResume?.jobAdvert ?? '');
   const [tab, setTab] = useState<Tab>('score');
-  const [step, setStep] = useState<Step>(initialId && list.some((r) => r.id === initialId) ? 2 : 1);
+  const [step, setStep] = useState<Step>(initialResume?.jobAdvert ? 3 : initialResume ? 2 : 1);
   const [company, setCompany] = useState<string | null>(null); // null = use the name found in the advert
   const [manager, setManager] = useState('');
   const [edited, setEdited] = useState<string | null>(null); // the person's own edits to the letter
@@ -156,6 +158,12 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate }: 
       onCreate(work, subject.name || work.profile.fullName || t('Imported resume'), false);
       say(t('Added to “My resumes”.'));
     }
+  }
+
+  function saveAdvert(text: string) {
+    const saved = source === 'saved' && list.find((r) => r.id === savedId);
+    const jobAdvert = text.trim();
+    if (saved && saved.masterId && (saved.jobAdvert ?? '') !== jobAdvert) onUpdate(savedId, { jobAdvert });
   }
 
   async function pick(f: File | undefined) {
@@ -307,7 +315,10 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate }: 
               source={source}
               onSource={setSource}
               savedId={savedId}
-              onSavedId={setSavedId}
+              onSavedId={(id) => {
+                setSavedId(id);
+                setAd(list.find((r) => r.id === id)?.jobAdvert ?? '');
+              }}
               fileInput={fileInput}
               fileName={file?.name ?? null}
               busy={busy}
@@ -422,18 +433,10 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate }: 
 
               {step === 3 && (
                 <div className="grid gap-4">
-                  <p className="max-w-[70ch] text-muted">
-                    {t(
-                      'Paste the advert for the job you want. You get a match score, the keywords you are missing, and concrete changes for that role.',
-                    )}
-                  </p>
-                  <section
-                    className="rounded-sm border-2 border-ink bg-paper p-5"
-                    aria-labelledby="ad-h"
-                  >
-                    <h2 id="ad-h" className="text-xl font-semibold">
-                      {t('Paste the job advert')}
-                    </h2>
+                  <details open={!initialResume?.jobAdvert} className="rounded-sm border-2 border-ink bg-paper p-5">
+                    <summary className="cursor-pointer text-lg font-semibold">
+                      {t(ad.trim() ? 'Job advert' : 'Paste the job advert')}
+                    </summary>
                     <label htmlFor="ad-box" className="mt-1 block text-[15px] text-muted">
                       {t('Paste the whole advert to see how well your resume fits it.')}
                     </label>
@@ -441,18 +444,21 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate }: 
                       id="ad-box"
                       value={ad}
                       onChange={(e) => setAd(e.target.value)}
+                      onBlur={(e) => saveAdvert(e.target.value)}
+                      maxLength={20000}
                       rows={8}
                       placeholder={t('Job title, requirements, responsibilities…')}
                       className="mt-2 w-full rounded-sm border-2 border-ink bg-paper p-2 text-[15px]"
                     />
                     {ad && (
-                      <Button size="sm" variant="ghost" className="mt-1" onClick={() => setAd('')}>
+                      <Button size="sm" variant="ghost" className="mt-1" onClick={() => { setAd(''); saveAdvert(''); }}>
                         <X />
                         {t('Clear')}
                       </Button>
                     )}
-                  </section>
-                  <MatchTab t={t} match={match} hasAd={ad.trim().length > 0} />
+                  </details>
+                  <MatchTab t={t} match={match} hasAd={ad.trim().length > 0}
+                    onEdit={subject.from === 'saved' && !applied.length && onEdit ? (sectionId, index) => onEdit(savedId, sectionId, index) : undefined} />
                   <div className="flex flex-wrap justify-between gap-2">
                     <Button onClick={() => setStep(2)}>
                       <ArrowLeft />

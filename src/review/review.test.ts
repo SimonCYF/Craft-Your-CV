@@ -39,6 +39,14 @@ describe('scoreResume', () => {
     expect(rep.categories.find((c) => c.id === 'completeness')!.fixes.length).toBeGreaterThan(0);
   });
 
+  it('credits an observable result even when the bullet has no number', () => {
+    const outcome = resumeWith('', ['Created an onboarding checklist adopted by the support team']);
+    const duty = resumeWith('', ['Created an onboarding checklist for the support team']);
+    const impact = (r: Resume) => scoreResume(r, undefined, NOW).categories.find((c) => c.id === 'impact')!;
+    expect(impact(outcome).score).toBeGreaterThan(impact(duty).score);
+    expect(impact(outcome).examples).toHaveLength(0);
+  });
+
   it('rewards a strong, quantified resume over a generic one', () => {
     const strong = resumeWith(
       'Backend developer with 6 years in fintech, building payment APIs for 2 million users on Java and PostgreSQL.',

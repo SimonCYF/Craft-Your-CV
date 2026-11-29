@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ClipboardPaste, FileUp, PenLine, RotateCcw, TriangleAlert } from 'lucide-react';
-import type { Resume } from '@/model/types';
+import type { Resume, StoredResume } from '@/model/types';
 import { blankResume, exampleResume } from '@/model/presets';
 import { normalize } from '@/model/normalize';
 import { loadResumeFile, readErrorText, readText, type Loaded } from '@/review/extract';
@@ -13,7 +13,7 @@ import { useI18n } from '@/i18n';
 import { Spinner } from './review/shared';
 
 interface Props {
-  onCreate: (resume: Resume, name: string, open?: boolean) => string;
+  onCreate: (resume: Resume, name: string, open?: boolean, extra?: Pick<StoredResume, 'quickStep'>) => string;
 }
 
 const KEY = 'cyv-read-on-device';
@@ -48,7 +48,7 @@ export default function Start({ onCreate }: Props) {
     }
   }
 
-  const scratch = () => onCreate(blankResume('classic', locale), t('My resume'));
+  const scratch = () => onCreate(blankResume('classic', locale), t('My resume'), true, { quickStep: 'Your details' });
 
   async function run(kind: 'file' | 'paste', job: () => Promise<Loaded>) {
     retry.current = () => void run(kind, job);
@@ -106,8 +106,8 @@ export default function Start({ onCreate }: Props) {
   const note = (what: 'file' | 'text') =>
     useAi
       ? what === 'file'
-        ? 'AI reads your file to fill in your CV. The text is sent to our server, then to Anthropic. We do not save it, but a short excerpt may appear in error logs if reading fails.'
-        : 'AI reads your text to fill in your CV. The text is sent to our server, then to Anthropic. We do not save it, but a short excerpt may appear in error logs if reading fails.'
+        ? 'AI reads your file to fill in your CV. The text is sent to our server, then to Anthropic.'
+        : 'AI reads your text to fill in your CV. The text is sent to our server, then to Anthropic.'
       : what === 'file'
         ? 'Your file is read on this device. Nothing is uploaded.'
         : 'Your text is read on this device. Nothing is uploaded.';
@@ -134,9 +134,6 @@ export default function Start({ onCreate }: Props) {
         <h1 id="start-h" className="text-3xl font-bold tracking-tight sm:text-4xl">
           {t('Start your resume')}
         </h1>
-        <p className="mt-2 max-w-[60ch] text-[15px] text-muted">
-          {t('Skip the retyping. Bring what you already have, then check and polish it.')}
-        </p>
       </div>
 
       {error && (
@@ -156,7 +153,20 @@ export default function Start({ onCreate }: Props) {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 md:grid-cols-3">
+      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+        <div className={card}>
+          <h2 className="flex items-center gap-2 text-xl font-semibold">
+            <PenLine className="size-5" aria-hidden />
+            {t('Start from scratch')}
+          </h2>
+          <p className="flex-1 text-muted">
+            {t('Add your contact details, experience, education and skills, then save as PDF.')}
+          </p>
+          <Button variant="primary" onClick={scratch}>
+            <PenLine />
+            {t('Start from scratch')}
+          </Button>
+        </div>
         <div
           className={`${card} ${drag ? 'bg-tint' : ''}`}
           onDragOver={(e) => {
@@ -219,20 +229,6 @@ export default function Start({ onCreate }: Props) {
           </Button>
         </div>
 
-        <div className={card}>
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
-            <PenLine className="size-5" aria-hidden />
-            {t('Start from scratch')}
-          </h2>
-          <p className="text-muted">
-            {t('Begin with an empty Classic resume and fill in each section yourself.')}
-          </p>
-          <div className="flex-1" />
-          <Button variant="primary" onClick={scratch}>
-            <PenLine />
-            {t('Start from scratch')}
-          </Button>
-        </div>
       </div>
 
       <p className="mt-6">

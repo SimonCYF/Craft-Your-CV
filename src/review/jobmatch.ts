@@ -145,7 +145,7 @@ export function matchJob(resume: Resume, ad: string, now = new Date()): MatchRep
   const stillMissing = missing.filter((m) => {
     const hit = impliedFrom(m.term);
     if (!hit) return true;
-    unmentioned.push({ term: m.term, why: `Your resume mentions ${dictCandidates.find((c) => c.variants.includes(hit[0]))?.term ?? hit[0]}, which means you almost certainly know ${m.term}, but the word “${m.term}” never appears.`, fix: `Write “${m.term}” explicitly in your Skills section (and in a bullet if true), because ATS filters look for the exact word.` });
+    unmentioned.push({ term: m.term, why: `Your resume mentions ${dictCandidates.find((c) => c.variants.includes(hit[0]))?.term ?? hit[0]}, a related skill. Check whether you have used ${m.term} yourself.`, fix: `If you have used ${m.term}, describe where and what you did.` });
     return false;
   });
 
@@ -164,10 +164,7 @@ export function matchJob(resume: Resume, ad: string, now = new Date()): MatchRep
   const ym = text.match(/(\d{1,2})\s*(?:\+|-\s*\d{1,2}|to\s*\d{1,2})?\s*(?:years?|yrs?)\b[^.\n]{0,40}?(?:experience|exp)/i) ?? text.match(/(?:minimum|at least|min\.?)\s*(?:of\s*)?(\d{1,2})\s*(?:years?|yrs?)/i);
   if (ym) {
     const need = +ym[1];
-    if (years + 0.25 < need) gaps.push({ severity: 'warn', title: `Asks for ${need}+ years of experience`, detail: `Your dated experience adds up to about ${years.toFixed(1)} years. Emphasise relevant projects, internships and depth of impact, and do not hide the gap. A strong cover note can bridge ${(need - years).toFixed(1)} years.` });
-    else if (!new RegExp(`\\b${Math.floor(years)}\\+?\\s*(years?|yrs?)\\b`, 'i').test(f.summary) && !/\b\d+\+?\s*(years?|yrs?)\b/i.test(f.summary)) {
-      unmentioned.push({ term: `${need}+ years of experience`, why: `The ad asks for ${need}+ years and you have about ${years.toFixed(1)}, but your summary never says so.`, fix: `Open your summary with “${Math.max(need, Math.floor(years))}+ years of experience in …”.` });
-    }
+    gaps.push({ severity: years < need ? 'warn' : 'tip', title: `Asks for ${need}+ years of experience`, detail: `Your CV shows about ${years.toFixed(1)} years across dated roles. Check which roles count toward this specific requirement before you state your relevant experience.` });
   }
   const adLevel = levelOf(text.match(/[^\n.]*(?:degree|bachelor|diploma|master|phd|doctorate|certificate|spm)[^\n.]*/i)?.[0] ?? '');
   const myLevel = levelOf(f.education.map((e) => e.text).join('\n') + '\n' + resumeLow);
@@ -175,7 +172,7 @@ export function matchJob(resume: Resume, ad: string, now = new Date()): MatchRep
   else if (adLevel.n > myLevel.n) gaps.push({ severity: 'warn', title: `Asks for ${adLevel.name}`, detail: `Your highest qualification reads as ${myLevel.name || 'unclear'}. If you have equivalent experience or professional certificates, say so explicitly.` });
 
   const seniorAd = /\b(senior|lead|principal|head of|manager|director)\b/i.test(text.split('\n').slice(0, 3).join(' ') || text);
-  const myTitles = f.experience.map((e) => e.title).join(' ') + ' ' + resume.profile.title + ' ' + resume.profile.headline;
+  const myTitles = f.experience.map((e) => e.title).join(' ');
   if (seniorAd && !/\b(senior|lead|principal|head|manager|director|chief|vp)\b/i.test(myTitles)) gaps.push({ severity: 'warn', title: 'A senior role', detail: 'None of your job titles signal seniority. Show scope: people led, budgets owned, decisions you made, projects you drove end to end.' });
   if (/\b(?:lead|manage|mentor|supervis)\w*\s+(?:a\s+|the\s+)?(?:team|people|staff|juniors?)/i.test(text) && !f.bullets.some((b) => /\b(led|managed|mentored|supervised|coached|headed)\b|team of \d/i.test(b.text))) {
     gaps.push({ severity: 'warn', title: 'Leadership is expected', detail: 'The ad wants someone who leads people, but no bullet shows you doing it. Add team size and what the team achieved under you.' });
@@ -197,8 +194,8 @@ export function matchJob(resume: Resume, ad: string, now = new Date()): MatchRep
   const scored = [...f.experience, ...f.other].flatMap((e) => e.bullets.map((b) => {
     const low = b.toLowerCase();
     const hits = terms.filter((t) => has(t, low));
-    return { text: b, where: [e.title, e.org].filter(Boolean).join(' at '), terms: hits.map((h) => h.term), score: hits.reduce((a, h) => a + (h.required ? 2 : 1), 0) };
-  })).filter((x) => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 6);
+    return { text: b, where: [e.title, e.org].filter(Boolean).join(' at '), sectionId: e.sectionId, index: e.index, terms: hits.map((h) => h.term), score: hits.reduce((a, h) => a + (h.required ? 2 : 1), 0) };
+  })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
 
   /* Matched in Skills only, never proven */
   const unproven = terms.filter((t) => (t.kind === 'technical' || t.kind === 'tool') && countIn(skillsText, t.variants) > 0 && countIn(expText, t.variants) === 0).slice(0, 4);
@@ -210,6 +207,15 @@ export function matchJob(resume: Resume, ad: string, now = new Date()): MatchRep
   const ranked = (xs: MatchTerm[]) => xs.sort((a, b) => Number(b.required) - Number(a.required) || b.count - a.count);
   const miss = stillMissing;
   const firstLine = text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? '';
+  const evidence: MatchReport['evidence'] = ranked([...matched, ...missing]).slice(0, 3).map(({ term, required }) => {
+    const line = scored.find((x) => x.terms.includes(term));
+    if (line) {
+      const { text, where, sectionId, index } = line;
+      return { term, required, status: 'evidence', text, where, sectionId, index };
+    }
+    const status = matched.some((m) => m.term === term) ? 'mentioned' : impliedFrom(term) ? 'confirm' : 'missing';
+    return { term, required, status };
+  });
 
   return {
     percent: total ? Math.round((100 * sum(matched)) / total) : 0,
@@ -217,9 +223,10 @@ export function matchJob(resume: Resume, ad: string, now = new Date()): MatchRep
     matched: ranked(matched),
     missingTechnical: ranked(miss.filter((m) => m.kind === 'technical' || m.kind === 'tool')),
     missingKeywords: ranked(miss.filter((m) => m.kind === 'keyword' || m.kind === 'soft')).slice(0, 18),
-    highlight: scored.map(({ text, where, terms }) => ({ text, where, terms })),
+    highlight: scored.filter((x) => x.score >= 2).slice(0, 6).map(({ text, where, terms }) => ({ text, where, terms })),
     unmentioned: unmentioned.filter((u, i, a) => a.findIndex((x) => x.term === u.term) === i),
     gaps,
     title: firstLine.length <= 80 && firstWord(firstLine) ? firstLine : '',
+    evidence,
   };
 }

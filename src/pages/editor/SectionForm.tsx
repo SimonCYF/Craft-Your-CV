@@ -8,7 +8,7 @@ import { useT } from '@/i18n';
 
 export type PickImage = (read: (file: File) => Promise<string>, then: (dataUrl: string) => void) => (file: File) => void;
 
-export function SectionForm({ section: s, onChange, pick }: { section: Section; onChange: (patch: Partial<Section>) => void; pick: PickImage }) {
+export function SectionForm({ section: s, onChange, pick, quick, initialEntry }: { section: Section; onChange: (patch: Partial<Section>) => void; pick: PickImage; quick?: 'Experience' | 'Education' | 'Skills'; initialEntry?: number }) {
   const t = useT();
   const common = (<>
     <Field label={t('Section title')} value={s.title} onChange={(title) => onChange({ title })} />
@@ -30,17 +30,18 @@ export function SectionForm({ section: s, onChange, pick }: { section: Section; 
   }
   if (s.type === 'timeline') {
     return (<>
-      {common}
+      {!quick && common}
       <ListEditor items={s.items} onChange={(items) => onChange({ items })} noun="entry" label={(i) => [i.title, i.org].filter(Boolean).join(', ')}
-        blank={blankEntry}>
+        blank={blankEntry} initialIndex={quick ? 0 : initialEntry}>
         {(i, set) => (<>
-          <Field label={t('Title')} hint={t('Job title or qualification.')} placeholder={t('Software Engineer')} value={i.title} onChange={(title) => set({ title })} />
+          <Field label={t('Title')} hint={t(quick === 'Education' ? 'Qualification or course' : 'Job title or qualification.')} placeholder={quick === 'Education' ? undefined : t('Software Engineer')} value={i.title} onChange={(title) => set({ title })} />
           <Field label={t('Organisation')} hint={t('Company, school, club or society.')} placeholder={t('Company or school name')} value={i.org} onChange={(org) => set({ org })} />
-          <ImageField label={t('Organisation icon (optional)')} hint={t('A small logo shown beside the title.')} value={i.logo} onPick={pick(readLogo, (logo) => set({ logo }))} onRemove={() => set({ logo: '' })} />
+          {!quick && <ImageField label={t('Organisation icon (optional)')} hint={t('A small logo shown beside the title.')} value={i.logo} onPick={pick(readLogo, (logo) => set({ logo }))} onRemove={() => set({ logo: '' })} />}
           <Field label={t('Dates')} hint={t('For example: Apr 2024 – Present.')} placeholder="2023 – Present" value={i.when} onChange={(when) => set({ when })} />
+          {quick !== 'Education' && <BulletsEditor label={t('Bullet points')} hint={t('Say what you did and what changed. Press Enter for the next bullet.')} placeholder={t('Trained new hires to run opening shifts on their own.')} items={i.bullets} onChange={(bullets) => set({ bullets })} showFirst={!!quick} />}
+          {!quick && <>
           <Field label={t('Place (optional)')} placeholder="Kuala Lumpur" value={i.where} onChange={(where) => set({ where })} />
           <Field label={t('Short description (optional)')} multiline placeholder={t('Result or one notable thing (optional).')} value={i.body} onChange={(body) => set({ body })} />
-          <BulletsEditor label={t('Bullet points')} hint={t('One short line each. Press Enter for the next one. Drag to reorder.')} placeholder={t('Start each bullet with what you did.')} items={i.bullets} onChange={(bullets) => set({ bullets })} />
           <p className="text-[15px] font-bold">{t('Projects (optional)')}</p>
           <ListEditor items={i.points} onChange={(points) => set({ points })} noun="project" label={(pt) => pt.title} blank={() => ({ title: '', desc: '', stack: '', bullets: [] as string[] })}>
             {(pt, setPt) => (<>
@@ -50,11 +51,16 @@ export function SectionForm({ section: s, onChange, pick }: { section: Section; 
               <Field label={t('Tools used (optional)')} hint={t('For example: Java · Quarkus · PostgreSQL')} placeholder="Java · React · PostgreSQL" value={pt.stack} onChange={(stack) => setPt({ stack })} />
             </>)}
           </ListEditor>
+          </>}
         </>)}
       </ListEditor>
     </>);
   }
   if (s.type === 'tags') {
+    if (quick) {
+      const [first, ...rest] = s.groups;
+      return <TagsField label={t('Skills')} value={first?.items ?? []} onChange={(items) => onChange({ groups: [{ name: first?.name ?? '', items }, ...rest] })} />;
+    }
     return (<>
       {common}
       <ListEditor items={s.groups} onChange={(groups) => onChange({ groups })} noun="group" label={(g) => g.name} blank={() => ({ name: '', items: [] as string[] })}>
@@ -100,7 +106,7 @@ export function SectionForm({ section: s, onChange, pick }: { section: Section; 
   }
   return (<>
     {common}
-    <ListEditor items={s.items} onChange={(items) => onChange({ items })} noun="item" label={(i) => i.name} blank={() => ({ name: '', url: '', meta: '', desc: '' })}>
+    <ListEditor items={s.items} onChange={(items) => onChange({ items })} noun="item" label={(i) => i.name} blank={() => ({ name: '', url: '', meta: '', desc: '' })} initialIndex={initialEntry}>
       {(i, set) => (<>
         <Field label={t('Name')} placeholder={t('Name of the certificate, award or project')} value={i.name} onChange={(name) => set({ name })} />
         <Field label={t('Link (optional)')} placeholder="https://" type="url" value={i.url} onChange={(url) => set({ url })} />
@@ -112,11 +118,11 @@ export function SectionForm({ section: s, onChange, pick }: { section: Section; 
 }
 
 /** Skills typed as one comma-separated line. Keeps what you typed (including a trailing comma) while you are typing. */
-function TagsField({ value, onChange }: { value: string[]; onChange: (items: string[]) => void }) {
+function TagsField({ value, onChange, label }: { value: string[]; onChange: (items: string[]) => void; label?: string }) {
   const t = useT();
   const [text, setText] = useState(value.join(', '));
   return (
-    <Field label={t('Items')} multiline hint={t('Separate each one with a comma.')} placeholder="Java, Spring Boot, Node.js" value={text}
+    <Field label={label ?? t('Items')} multiline hint={t('Separate each one with a comma.')} placeholder="Java, Spring Boot, Node.js" value={text}
       onChange={(v) => { setText(v); onChange(v.split(',').map((x) => x.trim()).filter(Boolean)); }} />
   );
 }

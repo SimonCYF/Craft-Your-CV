@@ -58,6 +58,6 @@ export function renderClassic(r: Resume, o: RenderOptions = {}): string {
   ${r.sections.filter((s) => has(s.title) && sectionHasContent(s)).map((s) => section(s, L)).join('\n')}
   <footer class="foot"><span>© <span data-year></span> ${esc(p.fullName)}</span><span>${esc(p.footerNote)}</span></footer>
 </main>
-<button class="print-btn" type="button" data-action="print">${esc(L.savePdf)}</button>`;
+${o.preview ? '' : `<button class="print-btn" type="button" data-action="print">${esc(L.savePdf)}</button>`}`;
   return page(r, o, { fonts: 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap', css, body });
 }

@@ -11,7 +11,7 @@ const list: StoredResume[] = [
 ];
 
 /* Modules are loaded fresh each time so the AI endpoint env var is read at import. */
-async function setup(opts: { items?: StoredResume[]; id?: string | null; ai?: boolean } = {}) {
+async function setup(opts: { items?: StoredResume[]; id?: string | null; ai?: boolean; onEdit?: (id: string, sectionId?: string, index?: number) => void } = {}) {
   vi.resetModules();
   vi.stubEnv('VITE_AI_ENDPOINT', opts.ai ? 'https://ai.example/rewrite' : '');
   const { default: Review } = await import('../Review');
@@ -26,6 +26,7 @@ async function setup(opts: { items?: StoredResume[]; id?: string | null; ai?: bo
           onBack={vi.fn()}
           onCreate={vi.fn(() => 'new')}
           onUpdate={vi.fn()}
+          onEdit={opts.onEdit}
         />
       </ToastProvider>
     </I18nProvider>,
@@ -39,6 +40,17 @@ afterEach(() => {
 });
 
 describe('Review', () => {
+  it('opens a tailored advert with supporting evidence and links to the source entry', async () => {
+    const onEdit = vi.fn();
+    const resume = exampleResume();
+    const item = { ...list[0], resume };
+    const experience = resume.sections.find((s) => s.type === 'timeline' && s.title === 'Experience')!;
+    if (experience.type === 'timeline') experience.items[0].bullets = ['Built a customer portal in Java and React.'];
+    const user = await setup({ items: [{ ...item, masterId: 'master', jobAdvert: 'Software Engineer\nRequirements:\nJava and React experience required.' }], onEdit });
+    expect(screen.getByRole('heading', { name: 'Evidence for this role' })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Edit this entry' })[0]);
+    expect(onEdit).toHaveBeenCalledWith(item.id, experience.id, 0);
+  });
   it('leads with the score, its text label and the top fixes', async () => {
     await setup();
     expect(await screen.findByText(/Overall score: \d+\/100/)).toBeInTheDocument();

@@ -66,4 +66,5 @@ export interface MatchReport {
   unmentioned: { term: string; why: string; fix: string }[];
   gaps: { title: string; detail: string; severity: Severity }[];
   title: string;
+  evidence: { term: string; required: boolean; status: 'evidence' | 'mentioned' | 'confirm' | 'missing'; text?: string; where?: string; sectionId?: string; index?: number }[];
 }

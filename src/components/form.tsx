@@ -169,9 +169,10 @@ export function RemoveButton({ what, onRemove, quiet }: { what: string; onRemove
 }
 
 /** A list you can add to, drag into order and remove from: jobs, projects, links, skill groups… */
-export function ListEditor<T>({ items, onChange, noun, label, blank, children }: {
+export function ListEditor<T>({ items, onChange, noun, label, blank, children, initialIndex = -1 }: {
   items: T[]; onChange: (items: T[]) => void; noun: string; label: (item: T) => string; blank: () => T;
   children: (item: T, set: (patch: Partial<T>) => void) => ReactNode;
+  initialIndex?: number;
 }) {
   const t = useT();
   const say = useToast();
@@ -180,7 +181,7 @@ export function ListEditor<T>({ items, onChange, noun, label, blank, children }:
   useEffect(() => { live.current = { items, onChange }; });
   /* Remount panels when the order or count changes so each keeps the right open state */
   const [stamp, setStamp] = useState(0);
-  const [justAdded, setJustAdded] = useState(-1);
+  const [justAdded, setJustAdded] = useState(initialIndex);
   const change = (next: T[], added = -1) => { setJustAdded(added); setStamp((s) => s + 1); onChange(next); };
   const ids = items.map((_, i) => `${stamp}-${i}`);
   return (
@@ -216,9 +217,11 @@ export function ListEditor<T>({ items, onChange, noun, label, blank, children }:
 }
 
 /** Bullet points, one box each. Enter adds the next one; pasting several lines makes several bullets. */
-export function BulletsEditor({ label, hint, placeholder, items, onChange }: { label: string; hint?: string; placeholder?: string; items: string[]; onChange: (items: string[]) => void }) {
+export function BulletsEditor({ label, hint, placeholder, items: stored, onChange, showFirst = false }: { label: string; hint?: string; placeholder?: string; items: string[]; onChange: (items: string[]) => void; showFirst?: boolean }) {
   const t = useT();
   const say = useToast();
+  const items = showFirst && !stored.length ? [''] : stored;
+  const starter = items !== stored;
   const live = useRef({ items, onChange });
   useEffect(() => { live.current = { items, onChange }; });
   const [stamp, setStamp] = useState(0);
@@ -235,7 +238,7 @@ export function BulletsEditor({ label, hint, placeholder, items, onChange }: { l
       <Sortable ids={ids} onMove={(from, to) => restamp(moved(items, from, to))}>
         {items.map((text, i) => (
           <SortableRow key={ids[i]} id={ids[i]} className="flex items-start gap-0.5">
-            <DragHandle what={t('bullet {n}', { n: i + 1 })} />
+            {!starter && <DragHandle what={t('bullet {n}', { n: i + 1 })} />}
             <Textarea
               rows={1}
               value={text}
@@ -245,7 +248,7 @@ export function BulletsEditor({ label, hint, placeholder, items, onChange }: { l
               onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addAfter(i); }
-                if (e.key === 'Backspace' && text === '' && items.length > 0) { e.preventDefault(); flushSync(() => restamp(items.filter((_, j) => j !== i))); if (i > 0) focus(i - 1); }
+                if (e.key === 'Backspace' && text === '' && !starter) { e.preventDefault(); flushSync(() => restamp(items.filter((_, j) => j !== i))); if (i > 0) focus(i - 1); }
               }}
               onPaste={(e) => {
                 const rows = e.clipboardData.getData('text').split(/\r?\n/).map((r) => r.replace(/^\s*[-•*·]\s*/, '').trim()).filter(Boolean);
@@ -256,16 +259,16 @@ export function BulletsEditor({ label, hint, placeholder, items, onChange }: { l
                 restamp(next);
               }}
             />
-            <RemoveButton what={t('bullet {n}', { n: i + 1 })} onRemove={() => {
+            {!starter && <RemoveButton what={t('bullet {n}', { n: i + 1 })} onRemove={() => {
               restamp(items.filter((_, j) => j !== i));
               say(t('Removed bullet {n}', { n: i + 1 }), { action: { label: t('Undo'), onClick: () => {
                 const now = live.current.items.slice(); now.splice(Math.min(i, now.length), 0, text); setStamp((n) => n + 1); live.current.onChange(now);
               } }, duration: 8000 });
-            }} />
+            }} />}
           </SortableRow>
         ))}
       </Sortable>
-      <div><Button size="sm" variant="ghost" onClick={() => addAfter(items.length - 1)}><Plus />{t('Add bullet')}</Button></div>
+      {!starter && <div><Button size="sm" variant="ghost" onClick={() => addAfter(items.length - 1)}><Plus />{t('Add bullet')}</Button></div>}
     </div>
   );
 }

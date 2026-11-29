@@ -1,9 +1,10 @@
 import type { Resume, Section, TimelineItem } from '../model/types';
 import { parseRange, type DateRange } from './dates';
+import { retitle } from '@/i18n';
 
 /* Boils a resume down to the pieces the reviewers need. Everything the review says is derived from here. */
 
-export interface Entry { title: string; org: string; when: string; where: string; bullets: string[]; text: string; range: DateRange; section: string }
+export interface Entry { title: string; org: string; when: string; where: string; bullets: string[]; text: string; range: DateRange; section: string; sectionId: string; index: number }
 export interface Facts {
   resume: Resume;
   summary: string;
@@ -20,7 +21,7 @@ export interface Facts {
 
 export type SectionKind = 'summary' | 'experience' | 'education' | 'skills' | 'languages' | 'projects' | 'certs' | 'references' | 'other';
 export const kind = (s: Section): SectionKind => {
-  const t = s.title.toLowerCase();
+  const t = (retitle(s.title, 'en') ?? s.title).toLowerCase();
   if (/reference|referee/.test(t)) return 'references';
   if (/education|academic|qualification|school|university/.test(t)) return 'education';
   if (/experience|employment|work|career|internship|professional/.test(t) && s.type === 'timeline') return 'experience';
@@ -37,11 +38,11 @@ const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’+#.-]*/gu;
 export const wordCount = (s: string) => (s.match(WORD) ?? []).length;
 export const firstWord = (s: string) => s.trim().match(/^[\p{L}][\p{L}'’-]*/u)?.[0] ?? '';
 
-function toEntry(it: TimelineItem, section: string): Entry {
+function toEntry(it: TimelineItem, section: Section, index: number): Entry {
   const bullets = [...it.bullets, ...(it.body.includes('\n') ? lines(it.body) : []), ...it.points.flatMap((p) => [p.desc, ...p.bullets])].map((b) => b.trim()).filter(Boolean);
   if (it.body && !it.body.includes('\n')) bullets.push(it.body.trim());
   const text = [it.title, it.org, it.where, ...bullets, ...it.points.flatMap((p) => [p.title, p.stack])].join('\n');
-  return { title: it.title, org: it.org, when: it.when, where: it.where, bullets, text, range: parseRange(it.when), section };
+  return { title: it.title, org: it.org, when: it.when, where: it.where, bullets, text, range: parseRange(it.when), section: section.title, sectionId: section.id, index };
 }
 
 export function extractFacts(resume: Resume): Facts {
@@ -59,7 +60,7 @@ export function extractFacts(resume: Resume): Facts {
       if (k === 'summary') summaryParts.push(s.lead, s.body);
       chunks.push(s.lead, s.body, ...s.facts.map((f) => `${f.label} ${f.value}`));
     } else if (s.type === 'timeline') {
-      const entries = s.items.map((i) => toEntry(i, s.title));
+      const entries = s.items.map((i, index) => toEntry(i, s, index));
       (k === 'experience' ? experience : k === 'education' ? education : other).push(...entries);
       chunks.push(...entries.map((e) => e.text));
     } else if (s.type === 'tags') {
@@ -73,7 +74,7 @@ export function extractFacts(resume: Resume): Facts {
       skillsSectionText += names.join(' ') + '\n';
       chunks.push(...names);
     } else if (s.type === 'links') {
-      const entries = s.items.map((i) => toEntry({ title: i.name, org: '', when: i.meta, where: '', body: i.desc, logo: '', bullets: [], points: [] }, s.title));
+      const entries = s.items.map((i, index) => toEntry({ title: i.name, org: '', when: i.meta, where: '', body: i.desc, logo: '', bullets: [], points: [] }, s, index));
       other.push(...entries);
       chunks.push(...s.items.map((i) => `${i.name} ${i.meta} ${i.desc}`));
     }

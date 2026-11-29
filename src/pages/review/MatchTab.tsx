@@ -8,10 +8,12 @@ export function MatchTab({
   t,
   match,
   hasAd,
+  onEdit,
 }: {
   t: Translate;
   match: MatchReport | null;
   hasAd: boolean;
+  onEdit?: (sectionId?: string, index?: number) => void;
 }) {
   if (!match) {
     return (
@@ -28,8 +30,32 @@ export function MatchTab({
     );
   }
   const none = <p className="text-[15px] text-muted">{t('Nothing to report here.')}</p>;
+  const statusText = {
+    evidence: 'Shown in your experience',
+    mentioned: 'Mentioned. Add an example if you have one.',
+    confirm: 'Related skill found. Confirm before adding.',
+    missing: 'No matching evidence found',
+  };
   return (
     <div className="grid gap-4">
+      {match.evidence.length > 0 && (
+        <Block title={t('Evidence for this role')} hint={t('Start with these skills and keywords from the advert.')}>
+          <ul className="grid gap-3">
+            {match.evidence.map((item) => (
+              <li key={item.term} className="border-l-2 border-rule pl-3">
+                <p className="font-bold">{item.term} <span className="text-sm font-normal text-muted">· {t(item.required ? 'Required' : 'Preferred')}</span></p>
+                <p className="text-sm text-muted">{t(statusText[item.status])}</p>
+                {item.text && <blockquote className="mt-1 text-[15px]">{item.text}</blockquote>}
+                {item.where && <p className="text-sm text-muted">{item.where}</p>}
+                {onEdit && item.sectionId && <button type="button" className="min-h-11 text-[15px] font-semibold underline underline-offset-2" onClick={() => onEdit(item.sectionId, item.index)}>{t('Edit this entry')}</button>}
+              </li>
+            ))}
+          </ul>
+          {onEdit && match.evidence.some((item) => !item.sectionId) && (
+            <button type="button" className="min-h-11 text-[15px] font-semibold underline underline-offset-2" onClick={() => onEdit()}>{t('Edit resume')}</button>
+          )}
+        </Block>
+      )}
       <div className="rounded-sm border-2 border-ink bg-paper p-5">
         <div className="flex flex-wrap items-center gap-5">
           <p

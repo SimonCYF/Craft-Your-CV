@@ -21,6 +21,8 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
   const frame = useRef<HTMLIFrameElement>(null);
   const scroll = useRef(0);
   const [doc, setDoc] = useState(html);
+  const loaded = useRef<string | null>(null);
+  const printPending = useRef(false);
   const paged = pageView && !phone && !!pageHeight;
 
   /* Redraw a moment after typing stops, and put the reader back where they were */
@@ -32,7 +34,14 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
     return () => window.clearTimeout(t);
   }, [html]);
 
-  useImperativeHandle(ref, () => ({ print: () => frame.current?.contentWindow?.print() }), []);
+  useImperativeHandle(ref, () => ({ print: () => {
+    if (doc === html && loaded.current === html) {
+      requestAnimationFrame(() => frame.current?.contentWindow?.print());
+    } else {
+      printPending.current = true;
+      setDoc(html);
+    }
+  } }), [doc, html]);
 
   /** Measure the drawn page, report how many sheets it fills, and mark each break. */
   function measure() {
@@ -70,8 +79,13 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
       title="Resume preview"
       sandbox="allow-scripts allow-same-origin allow-modals allow-popups"
       onLoad={() => {
+        loaded.current = doc;
         try { frame.current?.contentWindow?.scrollTo({ top: scroll.current, behavior: 'instant' as ScrollBehavior }); } catch { /* frame not ready */ }
         measure();
+        if (printPending.current && doc === html) {
+          printPending.current = false;
+          frame.current?.contentWindow?.print();
+        }
       }}
       className={paged ? 'h-full border-0 bg-sheet shadow-[0_0_0_1px_var(--color-edge)]' : 'h-full border-0 bg-sheet'}
       style={{ width: phone ? 390 : paged ? A4_WIDTH : '100%', maxWidth: '100%' }}

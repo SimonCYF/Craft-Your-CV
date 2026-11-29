@@ -60,9 +60,12 @@ export interface Resume {
   sections: Section[];
 }
 
+export type QuickStep = 'Your details' | 'Experience' | 'Education' | 'Skills';
+
 /** A resume as kept in "My resumes" in this browser. */
 export interface StoredResume {
   id: string; name: string; updatedAt: number; resume: Resume;
+  quickStep?: QuickStep | null;
   /** Set on a tailored version: the master resume it was made from, and the role it targets. */
-  masterId?: string; target?: string;
+  masterId?: string; target?: string; jobAdvert?: string;
 }

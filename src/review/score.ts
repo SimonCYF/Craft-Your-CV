@@ -75,14 +75,15 @@ function experienceScore(f: Facts, now: Date): CategoryScore {
 
 function impactScore(f: Facts): CategoryScore {
   const B = f.bullets, n = B.length;
-  const quant = B.filter((b) => HAS_METRIC.test(b.text)).length;
+  const hasEvidence = (text: string) => HAS_METRIC.test(text) || RESULT_WORDS.test(text);
+  const evidence = B.filter((b) => hasEvidence(b.text)).length;
   const result = B.filter((b) => RESULT_WORDS.test(b.text)).length;
   const weak = B.filter((b) => WEAK_PHRASES.some((w) => w.re.test(b.text))).length;
   const pct = (x: number) => (n ? Math.round((100 * x) / n) : 0);
-  const worst = B.filter((b) => !HAS_METRIC.test(b.text) || WEAK_PHRASES.some((w) => w.re.test(b.text)))
+  const worst = B.filter((b) => !hasEvidence(b.text) || WEAK_PHRASES.some((w) => w.re.test(b.text)))
     .sort((a, b) => Number(WEAK_PHRASES.some((w) => w.re.test(b.text))) - Number(WEAK_PHRASES.some((w) => w.re.test(a.text)))).slice(0, 4);
   return build('impact', 'Professional Impact', [
-    { w: 50, got: n ? clamp(quant / n / 0.5) : 0, ok: `${pct(quant)}% of bullets contain a number.`, bad: n ? `Only ${pct(quant)}% of bullets contain a number. Strong resumes quantify at least half.` : 'There are no bullets to measure.', fix: 'Add a figure to each bullet: how many, how much, how fast, how often. Even estimates (“~30 users”, “weekly”) help.' },
+    { w: 50, got: n ? clamp(evidence / n / 0.5) : 0, ok: `${pct(evidence)}% of bullets describe a result or show scale.`, bad: n ? 'Some bullets could explain what changed or show the scale of your work.' : 'There are no bullets to assess.', fix: 'Give a verifiable result, such as a checklist adopted across teams. Add a figure when you can confirm it.' },
     { w: 25, got: n ? clamp(result / n / 0.4) : 0, ok: 'Bullets say what changed (increased, reduced, saved…).', bad: `Only ${pct(result)}% of bullets describe a result. Most describe duties.`, fix: 'End bullets with the outcome: “…which cut processing time by 40%”.' },
     { w: 25, got: n ? 1 - clamp(weak / n / 0.3) : 0, ok: 'No weak phrases like “responsible for”.', bad: `${weak} bullet${weak === 1 ? '' : 's'} use weak phrases such as “responsible for” or “helped with”. These describe a job, not an achievement.`, fix: 'Replace “Responsible for X” with “Led / Ran / Built X, resulting in Y”.' },
   ], worst.map((b) => ({ quote: clip(b.text), where: label(b.entry.title, b.entry.org), rewrite: suggestRewrite(b.text) })), [

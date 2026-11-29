@@ -13,11 +13,8 @@ vi.mock('idb-keyval', () => ({ get: vi.fn(async () => undefined), set: vi.fn(asy
 vi.mock('@/lib/files', async (orig) => ({ ...(await orig<typeof import('@/lib/files')>()), downloadResume: vi.fn() }));
 vi.mock('@/lib/fit', () => ({ fitToPages: vi.fn(async () => ({ ok: true, fit: 1 })) }));
 
-let start: () => StoredResume['resume'] = () => exampleResume('classic');
-const initial = (): StoredResume => ({ id: 'a1', name: 'My CV', updatedAt: 1, resume: start() });
-
 /** Holds the resume in state the way App does, and exposes the latest value to the test. */
-function Harness({ onState, saveState = 'saved' }: { onState: (i: StoredResume) => void; saveState?: 'saved' | 'saving' | 'failed' }) {
+function Harness({ onState, initial, saveState = 'saved' }: { onState: (i: StoredResume) => void; initial: StoredResume; saveState?: 'saved' | 'saving' | 'failed' }) {
   const [item, setItem] = useState(initial);
   onState(item);
   return (
@@ -29,13 +26,31 @@ function Harness({ onState, saveState = 'saved' }: { onState: (i: StoredResume) 
   );
 }
 
-function setup(saveState: 'saved' | 'saving' | 'failed' = 'saved') {
-  let latest = initial();
-  render(<Harness saveState={saveState} onState={(i) => { latest = i; }} />);
+function setup(saveState: 'saved' | 'saving' | 'failed' = 'saved', resume = exampleResume('classic'), quickStep?: StoredResume['quickStep']) {
+  const initial = { id: 'a1', name: 'My CV', updatedAt: 1, resume, quickStep };
+  let latest: StoredResume = initial;
+  render(<Harness initial={initial} saveState={saveState} onState={(i) => { latest = i; }} />);
   return { state: () => latest, user: userEvent.setup() };
 }
 
 describe('Editor', () => {
+  it('takes a blank CV through the essentials with optional education and a direct PDF action', async () => {
+    const { state, user } = setup('saved', blankResume('classic'), 'Your details');
+    await user.type(screen.getByLabelText('Full name'), 'Jo Lim');
+    await user.type(screen.getByLabelText('Email'), 'jo@example.com');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.type(screen.getByLabelText('Title'), 'Barista');
+    await user.type(screen.getByLabelText('Bullet 1'), 'Trained new hires on opening procedures');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.type(screen.getByLabelText('Skills'), 'Training, Excel');
+    expect(screen.getByRole('button', { name: 'Save as PDF' })).toBeInTheDocument();
+    expect(state().quickStep).toBe('Skills');
+    await vi.waitFor(() => expect(document.querySelector('iframe')?.getAttribute('srcdoc')).toContain('Trained new hires'));
+    await user.click(screen.getByRole('button', { name: 'Open full editor' }));
+    expect(state().resume.profile.fullName).toBe('Jo Lim');
+    expect(screen.getByRole('button', { name: /Customise look/ })).toBeInTheDocument();
+  });
   it('renders the sample resume', () => {
     setup();
     expect(screen.getByLabelText('Name of this resume (only you see it)')).toHaveValue('My CV');
@@ -76,10 +91,10 @@ describe('Editor', () => {
 
   it('summarises what Add more details already holds', () => {
     localStorage.clear();
-    start = () => { const r = exampleResume('classic'); r.profile.links = [{ label: 'A', url: 'https://a.example' }, { label: 'B', url: 'https://b.example' }]; return r; };
-    setup();
+    const resume = exampleResume('classic');
+    resume.profile.links = [{ label: 'A', url: 'https://a.example' }, { label: 'B', url: 'https://b.example' }];
+    setup('saved', resume);
     expect(screen.getByRole('button', { name: /Add more details/ })).toHaveTextContent('2 links');
-    start = () => exampleResume('classic');
   });
 
   it('opens one section at a time and shows a status on each row', async () => {
@@ -101,8 +116,7 @@ describe('Editor', () => {
   });
 
   it('shows Empty for a new section with nothing in it', async () => {
-    start = () => blankResume('classic');
-    const { user } = setup();
+    const { user } = setup('saved', blankResume('classic'));
     await user.click(screen.getByRole('button', { name: /Add section/ }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /Co-curricular activities/ }));
@@ -186,7 +200,6 @@ describe('Editor', () => {
     };
 
     it('asks first when example text is left, and Download anyway proceeds', async () => {
-      start = () => exampleResume('classic');
       vi.mocked(downloadResume).mockClear();
       const { user } = setup();
       await pick(user, 'Download .html');
@@ -200,7 +213,6 @@ describe('Editor', () => {
     });
 
     it('Keep editing closes it without downloading', async () => {
-      start = () => exampleResume('classic');
       vi.mocked(downloadResume).mockClear();
       const { user } = setup();
       await pick(user, 'Download .html');
@@ -210,9 +222,8 @@ describe('Editor', () => {
     });
 
     it('does not ask when nothing is left over', async () => {
-      start = () => blankResume('classic');
       vi.mocked(downloadResume).mockClear();
-      const { user } = setup();
+      const { user } = setup('saved', blankResume('classic'));
       await pick(user, 'Download .html');
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(downloadResume).toHaveBeenCalledTimes(1);

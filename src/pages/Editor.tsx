@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Check, ClipboardCheck, FileText, Loader2, Monitor, Printer, Smartphone } from 'lucide-react';
-import type { Colors, LinkItem, Profile, Resume, Section, StoredResume } from '@/model/types';
+import type { Colors, LinkItem, Profile, QuickStep, Resume, Section, StoredResume } from '@/model/types';
 import { blankSection } from '@/model/normalize';
 import { TEMPLATES, renderResume } from '@/render';
 import { Tabs } from '@/components/ui/tabs';
@@ -26,9 +26,11 @@ import { SectionForm, type PickImage } from '@/pages/editor/SectionForm';
 interface Props {
   item: StoredResume;
   saveState: SaveState;
-  onChange: (patch: Partial<Pick<StoredResume, 'name' | 'resume'>>) => void;
+  onChange: (patch: Partial<Pick<StoredResume, 'name' | 'resume' | 'quickStep'>>) => void;
   onBack: () => void;
   onReview: () => void;
+  initialSection?: string | null;
+  initialEntry?: number;
 }
 
 /** Printable height of one A4 page (px at 96 dpi, after the template's print margins). Bold prints as one tall web page, so it has none. */
@@ -36,11 +38,12 @@ const PAGE_HEIGHT: Record<StoredResume['resume']['style']['template'], number | 
 const SAVE_TEXT: Record<SaveState, string> = { saved: 'Saved in this browser', saving: 'Saving…', failed: 'Not saved' };   // English keys; translated where shown
 const MORE_KEY = 'cyv.moreOpen';
 const LOOK_KEY = 'cyv.lookOpen';
+const QUICK_STEPS: QuickStep[] = ['Your details', 'Experience', 'Education', 'Skills'];
 /** Disclosures start closed; the last choice is remembered. Storage can be blocked, so every access is guarded. */
 const readOpen = (key: string) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
 const saveOpen = (key: string, open: boolean) => { try { localStorage.setItem(key, open ? '1' : '0'); } catch { /* not remembered */ } };
 
-export default function Editor({ item, saveState, onChange, onBack, onReview }: Props) {
+export default function Editor({ item, saveState, onChange, onBack, onReview, initialSection, initialEntry }: Props) {
   const say = useToast();
   const { t, locale } = useI18n();
   const { resume } = item;
@@ -99,10 +102,24 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
   };
   const [moreOpen, setMoreOpen] = useState(() => readOpen(MORE_KEY));
   const [lookOpen, setLookOpen] = useState(() => readOpen(LOOK_KEY));
-  const [openSection, setOpenSection] = useState<string | null>(null);   // one at a time
+  const [openSection, setOpenSection] = useState(initialSection ?? null);   // one at a time
+  const quickStep = initialSection ? null : item.quickStep ?? null;
+  const quickHeading = useRef<HTMLHeadingElement>(null);
+  const quickIndex = quickStep ? QUICK_STEPS.indexOf(quickStep) : -1;
+  const quickSection = resume.sections.find((s) =>
+    retitle(s.title, 'en') === quickStep && s.type === (quickStep === 'Skills' ? 'tags' : 'timeline'),
+  );
+  const changeQuickStep = (step: QuickStep) => {
+    onChange({ quickStep: step });
+    setPane('edit');
+    requestAnimationFrame(() => quickHeading.current?.focus());
+  };
   const hint = nextStep(resume);
   /* Smooth scrolling is skipped on purpose: 'auto' respects people who ask for less motion and never fights the accordion */
   const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView?.({ behavior: 'auto', block: 'start' }));
+  useEffect(() => {
+    if (initialSection) scrollTo('section-' + initialSection);
+  }, [initialSection]);
   const toggleSection = (id: string) => {
     const next = openSection === id ? null : id;
     setOpenSection(next);
@@ -127,14 +144,25 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
     const items = findExampleLeftovers(resume, t);
     if (items.length) setLeftovers({ items, go }); else go();
   };
+  const print = () => guard(() => {
+    setPane('preview');
+    preview.current?.print();
+  });
   const formats = [
-    { id: 'pdf', label: t('Save as PDF'), icon: <Printer />, onSelect: () => guard(() => preview.current?.print()) },
+    { id: 'pdf', label: t('Save as PDF'), icon: <Printer />, onSelect: print },
     { id: 'html', label: t('Download .html'), icon: <FileText />, onSelect: () => guard(download) },
   ];
 
   const p = resume.profile;
   /* Reads a picked picture, then hands the result on; tells the person if the file was not a picture */
   const pick: PickImage = (read, then) => async (file) => { try { then(await read(file)); } catch { say(t(COPY.photoFailed)); } };
+  const contactFields = (<>
+    <Field label={t('Full name')} placeholder={t('Your first and last name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
+    {!quickStep && <Field label={t('Job title')} hint={t('Short. For example: Graphic Designer.')} value={p.title} onChange={(title) => setProfile({ title })} />}
+    <Field label={t('Email')} placeholder="name@email.com" type="email" value={p.email} onChange={(email) => setProfile({ email })} />
+    <Field label={t('Phone (optional)')} type="tel" value={p.phone} onChange={(phone) => setProfile({ phone })} />
+    <Field label={t('City, country')} placeholder="Kuala Lumpur, Malaysia" value={p.location} onChange={(location) => setProfile({ location })} />
+  </>);
 
   return (
     <div className="flex h-dvh flex-col bg-tint">
@@ -150,8 +178,12 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <LanguageSelect className="min-h-10 pointer-coarse:min-h-11 rounded-sm border border-ink-hover bg-ink-hover px-2 text-sm font-semibold text-paper" />
-          <Button size="sm" className="border-paper text-paper hover:bg-paper hover:text-ink" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>
-          <DownloadMenu formats={formats} />
+          {quickStep ? (
+            <Button size="sm" variant="accent" className="border-accent" onClick={print}><Printer />{t('Save as PDF')}</Button>
+          ) : <>
+            <Button size="sm" className="border-paper text-paper hover:bg-paper hover:text-ink" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>
+            <DownloadMenu formats={formats} />
+          </>}
         </div>
       </header>
       <Dialog open={!!leftovers} onOpenChange={(o) => { if (!o) setLeftovers(null); }}>
@@ -183,6 +215,41 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[440px_minmax(0,1fr)]">
         <div className={cn('min-h-0 overflow-y-auto border-r-2 border-ink bg-paper px-4 pb-16 pt-4', pane === 'preview' && 'hidden lg:block')}>
+          {quickStep ? (
+            <>
+              <nav aria-label={t('Build your resume')} className="flex flex-wrap gap-1.5">
+                {QUICK_STEPS.map((step) => (
+                  <Button key={step} size="sm" variant={step === quickStep ? 'primary' : 'ghost'} aria-current={step === quickStep ? 'step' : undefined} onClick={() => changeQuickStep(step)}>
+                    {t(step)}
+                  </Button>
+                ))}
+              </nav>
+              <section className="mt-3 grid gap-3 rounded-sm border-2 border-ink p-3">
+                <h2 ref={quickHeading} tabIndex={-1} className="text-lg font-semibold">{t(quickStep)}</h2>
+                {quickStep === 'Your details' ? contactFields : (
+                  <>
+                    {quickStep === 'Experience' && <p className="text-sm text-muted">{t('Start with your most recent job, internship, volunteer role or project.')}</p>}
+                    {quickStep === 'Education' && <p className="text-sm text-muted">{t('Add a qualification if it helps your application, or move on to Skills.')}</p>}
+                    {quickSection ? (
+                      <SectionForm key={quickSection.id} section={quickSection} onChange={(patch) => setSection(quickSection.id, patch)} pick={pick} quick={quickStep} />
+                    ) : (
+                      <Button size="sm" onClick={() => setSections([...resume.sections, blankSection(quickStep === 'Skills' ? 'tags' : 'timeline', t(quickStep))])}>{t('Add section')}</Button>
+                    )}
+                  </>
+                )}
+              </section>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {quickIndex > 0 && <Button size="sm" onClick={() => changeQuickStep(QUICK_STEPS[quickIndex - 1])}>{t('Back')}</Button>}
+                {quickIndex < QUICK_STEPS.length - 1 ? <Button size="sm" variant="primary" onClick={() => changeQuickStep(QUICK_STEPS[quickIndex + 1])}>{t('Next')}</Button> : (
+                  <Button size="sm" onClick={onReview}>{t('Review')}</Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => {
+                  onChange({ quickStep: null });
+                  goTo(quickStep === 'Your details' ? 'details' : 'sections');
+                }}>{t('Open full editor')}</Button>
+              </div>
+            </>
+          ) : <>
           <p className="text-[15px] text-muted">{t('Fill in your details, then open a section to edit it. The preview updates as you type.')}</p>
 
           {hint ? (
@@ -194,11 +261,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
 
           <Disclosure alwaysOpen anchor="group-details" title={t('Your details')}>
             <div className="grid grid-cols-1 gap-3.5 pt-2">
-              <Field label={t('Full name')} placeholder={t('Your first and last name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
-              <Field label={t('Job title')} hint={t('Short. For example: Graphic Designer.')} value={p.title} onChange={(title) => setProfile({ title })} />
-              <Field label={t('Email')} placeholder="name@email.com" type="email" value={p.email} onChange={(email) => setProfile({ email })} />
-              <Field label={t('Phone (optional)')} type="tel" value={p.phone} onChange={(phone) => setProfile({ phone })} />
-              <Field label={t('City, country')} placeholder="Kuala Lumpur, Malaysia" value={p.location} onChange={(location) => setProfile({ location })} />
+              {contactFields}
             </div>
           </Disclosure>
 
@@ -245,7 +308,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
                       <AccordionRow id={'section-' + s.id} title={s.title || t('Untitled section')} status={sectionSummary(s, t)} open={openSection === s.id} onToggle={() => toggleSection(s.id)}
                         handle={<DragHandle what={what} />}
                         actions={<RemoveButton quiet what={what} onRemove={() => removeSection(s, index)} />}>
-                        <SectionForm section={s} onChange={(patch) => setSection(s.id, patch)} pick={pick} />
+                        <SectionForm section={s} onChange={(patch) => setSection(s.id, patch)} pick={pick} initialEntry={s.id === initialSection ? initialEntry : undefined} />
                       </AccordionRow>
                     </SortableRow>
                   );
@@ -260,10 +323,11 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
           <Disclosure anchor="group-look" title={t('Customise look')} summary={t('Text size, page length, colours')} open={lookOpen} onOpenChange={(v) => { setLookOpen(v); saveOpen(LOOK_KEY, v); }}>
             <LookControls resume={resume} set={set} setColors={setColors} pageHeight={pageHeight} fitFailed={fitFailedShown} />
           </Disclosure>
+          </>}
         </div>
 
         <div className={cn('flex min-h-0 flex-col', pane === 'edit' && 'hidden lg:flex')}>
-          <fieldset className="flex items-center gap-2 border-b border-rule bg-paper px-4 py-1.5">
+          {!quickStep && <fieldset className="flex items-center gap-2 border-b border-rule bg-paper px-4 py-1.5">
             <legend className="sr-only">{t('Template')}</legend>
             <span className="text-sm font-bold" aria-hidden>{t('Template')}</span>
             <div className="grid flex-1 grid-cols-3 gap-1 sm:max-w-md">
@@ -277,7 +341,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
                 );
               })}
             </div>
-          </fieldset>
+          </fieldset>}
           <div className="hidden items-center justify-between gap-3 border-b border-rule bg-paper px-4 py-1.5 lg:flex">
             <p className="text-sm text-muted">
               {pageHeight && pages !== null ? (

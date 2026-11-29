@@ -19,7 +19,7 @@ import { exampleResume } from '@/model/presets';
 import { NotAResumeError, readResumeFile } from '@/model/normalize';
 import { TEMPLATES } from '@/render';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Textarea } from '@/components/ui/input';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import Start from './Start';
 import { TemplateThumb } from '@/components/TemplateThumb';
@@ -36,7 +36,7 @@ interface Props {
     resume: Resume,
     name: string,
     open?: boolean,
-    extra?: Pick<StoredResume, 'masterId' | 'target'>,
+    extra?: Pick<StoredResume, 'masterId' | 'target' | 'jobAdvert' | 'quickStep'>,
   ) => string;
   onOpen: (id: string) => void;
   onRemove: (id: string) => void;
@@ -193,7 +193,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
           <ClipboardCheck />
           {t('Review')}
         </Button>
-        {!version && <TailorDialog t={t} master={r} onCreate={onCreate} />}
+        {!version && <TailorDialog t={t} master={r} onCreate={onCreate} onReview={onReview} />}
         <Button
           size="sm"
           variant="ghost"
@@ -213,7 +213,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
               structuredClone(r.resume),
               t('{name} (copy)', { name: r.name || t('Untitled resume') }),
               false,
-              r.masterId ? { masterId: r.masterId, target: r.target } : undefined,
+              { masterId: r.masterId, target: r.target, jobAdvert: r.jobAdvert, quickStep: r.quickStep },
             )
           }
         >
@@ -516,26 +516,28 @@ function TailorDialog({
   t,
   master,
   onCreate,
+  onReview,
 }: {
   t: Translate;
   master: StoredResume;
   onCreate: Props['onCreate'];
+  onReview: Props['onReview'];
 }) {
   const [role, setRole] = useState('');
-  const [setTitle, setSetTitle] = useState(true);
+  const [ad, setAd] = useState('');
+  const [showTarget, setShowTarget] = useState(false);
   const make = () => {
     const name = role.trim();
     if (!name) return;
     const copy: Resume = structuredClone(master.resume);
-    if (setTitle) {
-      if (!copy.profile.headline || copy.profile.headline === copy.profile.title)
-        copy.profile.headline = name;
-      copy.profile.title = name;
-    }
-    onCreate(copy, `${master.name || t('Untitled resume')} – ${name}`, true, {
+    if (showTarget) copy.profile.headline = t('Target role: {role}', { role: name });
+    const jobAdvert = ad.trim();
+    const id = onCreate(copy, `${master.name || t('Untitled resume')} – ${name}`, !jobAdvert, {
       masterId: master.id,
       target: name,
+      jobAdvert: jobAdvert || undefined,
     });
+    if (jobAdvert) onReview(id);
   };
   return (
     <Dialog>
@@ -577,23 +579,22 @@ function TailorDialog({
               ))}
             </ul>
           </div>
+          <div>
+            <Label htmlFor="tailor-ad">{t('Job advert (optional)')}</Label>
+            <Textarea id="tailor-ad" value={ad} onChange={(e) => setAd(e.target.value)} rows={4} maxLength={20000} />
+          </div>
           <label className="flex items-start gap-2 text-[15px]">
             <input
               type="checkbox"
               className="mt-1 size-5 accent-ink"
-              checked={setTitle}
-              onChange={(e) => setSetTitle(e.target.checked)}
+              checked={showTarget}
+              onChange={(e) => setShowTarget(e.target.checked)}
             />
-            <span>{t('Use this role as the job title at the top of the resume')}</span>
+            <span>{t('Show the role I’m applying for as the CV headline')}</span>
           </label>
-          <p className="text-[15px] text-muted">
-            {t(
-              'Next: reorder sections, lead with the bullets that fit this role, then use Review → Job match with a real advert.',
-            )}
-          </p>
           <DialogClose asChild>
             <Button variant="primary" disabled={!role.trim()} onClick={make}>
-              {t('Create version')}
+              {t(ad.trim() ? 'Compare with job advert' : 'Create version')}
             </Button>
           </DialogClose>
         </div>
