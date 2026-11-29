@@ -7,7 +7,7 @@ export function TemplateThumb({ resume, width = 300, eager = false }: { resume: 
   const html = useMemo(() => renderResume(resume, { preview: true, still: true }), [resume]);
   const scale = width / 1280;
   return (
-    <div className="overflow-hidden rounded-sm border border-rule bg-paper" style={{ width, height: width * 1.25 }} aria-hidden="true">
+    <div className="overflow-hidden rounded-sm border border-edge bg-sheet" style={{ width, height: width * 1.25 }} aria-hidden="true">
       <iframe
         srcDoc={html}
         title=""

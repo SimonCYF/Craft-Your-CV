@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ClipboardCheck, Download, FileText, Monitor, Plus, Printer, Smartphone } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, ClipboardCheck, FileText, Loader2, Monitor, Plus, Printer, Smartphone } from 'lucide-react';
 import type { Colors, LinkItem, PageLimit, Profile, Resume, Scale, Section, SectionType, StoredResume } from '@/model/types';
 import { blankEntry, blankSection } from '@/model/normalize';
 import { LAYOUT_CHOICES, SECTION_CHOICES } from '@/model/presets';
 import { COLOUR_PRESETS, TEMPLATES, renderResume } from '@/render';
 import { contrast } from '@/render/shared';
+import { Tabs } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { BulletsEditor, DragHandle, EditRow, Field, Group, ImageField, ListEditor, RemoveButton, Sortable, SortableRow, moved } from '@/components/form';
+import { DownloadMenu } from '@/components/DownloadMenu';
+import { nextStep } from '@/lib/nextStep';
 import { Preview, type PreviewHandle } from '@/components/Preview';
 import { useToast } from '@/lib/toast';
 import { fitToPages } from '@/lib/fit';
@@ -32,7 +35,11 @@ const PAGE_CHOICES: { id: PageLimit; name: string }[] = [{ id: 0, name: 'Auto' }
 const SCALE_CHOICES: { id: Scale; name: string }[] = [{ id: 'small', name: 'Small' }, { id: 'normal', name: 'Normal' }, { id: 'large', name: 'Large' }, { id: 'xlarge', name: 'Extra large' }];
 /** Printable height of one A4 page (px at 96 dpi, after the template's print margins). Bold prints as one tall web page, so it has none. */
 const PAGE_HEIGHT: Record<StoredResume['resume']['style']['template'], number | null> = { classic: 1017, sidebar: 1081, bold: null };
-const SAVE_TEXT: Record<SaveState, string> = { saved: 'Saved in this browser', saving: 'Saving…', failed: 'Not saved. Download to keep your work.' };   // English keys; translated where shown
+const SAVE_TEXT: Record<SaveState, string> = { saved: 'Saved in this browser', saving: 'Saving…', failed: 'Not saved' };   // English keys; translated where shown
+const DESIGN_KEY = 'cyv.designOpen';
+/** Design starts open; the last choice is remembered. Storage can be blocked, so every access is guarded. */
+const readDesignOpen = () => { try { return localStorage.getItem(DESIGN_KEY) !== '0'; } catch { return true; } };
+const saveDesignOpen = (open: boolean) => { try { localStorage.setItem(DESIGN_KEY, open ? '1' : '0'); } catch { /* not remembered */ } };
 
 export default function Editor({ item, saveState, onChange, onBack, onReview }: Props) {
   const say = useToast();
@@ -58,7 +65,10 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
 
   /* With a page limit, find the largest text size that still fits (measured at A4 width, independent of the stored size) and keep it in the resume.
      The key is the resume drawn at full size, so storing the result does not set this off again. */
-  const set = (patch: Partial<Resume>) => onChange({ resume: { ...resume, ...patch } });
+  /* Setters read the newest resume, so an Undo pressed later never writes over edits made since */
+  const [latest] = useState(() => { let v = resume; return { get: () => v, put: (r: Resume) => { v = r; } }; });   // not a ref: setters passed down during render read it
+  useEffect(() => { latest.put(resume); });
+  const set = (patch: Partial<Resume>) => onChange({ resume: { ...latest.get(), ...patch } });
   const fitKey = useMemo(() => JSON.stringify({ ...resume, style: { ...resume.style, fit: 1 } }), [resume]);
   useEffect(() => {
     if (!limit || !pageHeight) { if (resume.style.fit !== 1) set({ style: { ...resume.style, fit: 1 } }); return; }
@@ -75,10 +85,32 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
 
   const html = useMemo(() => renderResume(resume, { preview: true }), [resume]);
 
-  const setProfile = (patch: Partial<Profile>) => set({ profile: { ...resume.profile, ...patch } });
-  const setColors = (patch: Partial<Colors>) => set({ style: { ...resume.style, colors: { ...resume.style.colors, ...patch } } });
+  const setProfile = (patch: Partial<Profile>) => set({ profile: { ...latest.get().profile, ...patch } });
+  const setColors = (patch: Partial<Colors>) => set({ style: { ...latest.get().style, colors: { ...latest.get().style.colors, ...patch } } });
   const setSections = (sections: Section[]) => set({ sections });
-  const setSection = (id: string, patch: Partial<Section>) => setSections(resume.sections.map((s) => (s.id === id ? ({ ...s, ...patch } as Section) : s)));
+  const setSection = (id: string, patch: Partial<Section>) => setSections(latest.get().sections.map((s) => (s.id === id ? ({ ...s, ...patch } as Section) : s)));
+  const removeSection = (s: Section, index: number) => {
+    const title = s.title || t('Untitled');
+    setSections(latest.get().sections.filter((x) => x.id !== s.id));
+    say(t('Removed “{title}”', { title }), { duration: 8000, action: { label: t('Undo'), onClick: () => {
+      const now = latest.get().sections.slice();
+      now.splice(Math.min(index, now.length), 0, s);
+      setSections(now);
+    } } });
+  };
+  const [designOpen, setDesignOpen] = useState(readDesignOpen);
+  const [open, setOpen] = useState({ details: false, sections: true });
+  const hint = nextStep(resume);
+  const goTo = (target: 'details' | 'sections') => {
+    setOpen((o) => ({ ...o, [target]: true }));
+    setPane('edit');
+    requestAnimationFrame(() => document.getElementById('group-' + target)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
+  };
+  const download = () => { downloadResume(resume, item.name); say(t(COPY.downloadDone)); };
+  const formats = [
+    { id: 'pdf', label: t('Save as PDF'), icon: <Printer />, onSelect: () => preview.current?.print() },
+    { id: 'html', label: t('Download .html'), icon: <FileText />, onSelect: download },
+  ];
 
   const p = resume.profile;
   const c = resume.style.colors;
@@ -92,29 +124,40 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
         <div className="flex min-w-40 flex-1 items-center gap-2">
           <label htmlFor="resume-name" className="sr-only">{t('Name of this resume (only you see it)')}</label>
           <Input id="resume-name" value={item.name} onChange={(e) => onChange({ name: e.target.value })} className="max-w-72 border-ink-hover bg-ink-hover font-bold text-paper" />
-          <p role="status" className={cn('hidden text-sm sm:block', saveState === 'failed' ? 'font-bold text-accent' : 'text-on-ink-muted')}>{t(SAVE_TEXT[saveState])}</p>
+          <p role="status" className={cn('flex shrink-0 items-center gap-1.5 text-sm', saveState === 'failed' ? 'font-bold text-accent' : 'text-on-ink-muted')}>
+            {saveState === 'saved' ? <Check className="size-4" aria-hidden /> : saveState === 'saving' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <AlertTriangle className="size-4" aria-hidden />}
+            <span className={saveState === 'failed' ? undefined : 'sr-only sm:not-sr-only'}>{t(SAVE_TEXT[saveState])}</span>
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <LanguageSelect className="min-h-9 rounded-sm border border-ink-hover bg-ink-hover px-2 text-sm font-semibold text-paper" />
+          <LanguageSelect className="min-h-10 pointer-coarse:min-h-11 rounded-sm border border-ink-hover bg-ink-hover px-2 text-sm font-semibold text-paper" />
           <Button size="sm" className="border-paper text-paper hover:bg-paper hover:text-ink" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>
-          <Button size="sm" className="border-paper text-paper hover:bg-paper hover:text-ink" onClick={() => preview.current?.print()}><Printer />{t('Save as PDF')}</Button>
-          <Button size="sm" variant="accent" className="border-accent" onClick={() => { downloadResume(resume, item.name); say(t(COPY.downloadDone)); }}><Download />{t('Download')}</Button>
+          <DownloadMenu formats={formats} />
         </div>
       </header>
+      {saveState === 'failed' ? (
+        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-2 border-ink bg-accent px-3 py-2 font-semibold text-on-accent sm:px-5">
+          <p className="min-w-0 flex-1">{t('Your latest changes are not saved in this browser. Download a copy now so you do not lose your work.')}</p>
+          <Button size="sm" variant="primary" onClick={download}>{t('Download a copy')}</Button>
+        </div>
+      ) : null}
 
       {/* Small screens: switch between the form and the preview */}
-      <div className="flex border-b border-rule bg-paper lg:hidden" role="tablist" aria-label={t('Edit or preview')}>
-        {(['edit', 'preview'] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={pane === k} onClick={() => setPane(k)}
-            className={cn('min-h-12 flex-1 border-b-[3px] font-bold ', pane === k ? 'border-ink' : 'border-transparent text-muted')}>{t(k === 'edit' ? 'Edit' : 'Preview')}</button>
-        ))}
-      </div>
+      <Tabs variant="underline" label={t('Edit or preview')} value={pane} onChange={setPane} className="lg:hidden"
+        items={[{ id: 'edit', label: t('Edit') }, { id: 'preview', label: t('Preview') }]} />
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[440px_minmax(0,1fr)]">
         <div className={cn('min-h-0 overflow-y-auto border-r-2 border-ink bg-paper px-4 pb-16 pt-4', pane === 'preview' && 'hidden lg:block')}>
           <p className="text-[15px] text-muted">{t('Open a group, then press Edit to fill it in. The preview updates as you type.')}</p>
 
-          <Group title={t('Design')} hint={t('Template, text size and colours')}>
+          {hint ? (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border-2 border-ink bg-tint p-3">
+              <p className="min-w-0 flex-1 text-[15px]"><span className="font-bold">{t('Next step')}: </span>{t(hint.message, hint.params)}</p>
+              <Button size="sm" onClick={() => goTo(hint.target)}>{t(hint.action)}</Button>
+            </div>
+          ) : null}
+
+          <Group title={t('Design')} hint={t('Template, text size and colours')} open={designOpen} onOpenChange={(v) => { setDesignOpen(v); saveDesignOpen(v); }}>
             <EditRow title={t('Template, text size and colours')} summary={`${t(TEMPLATES.find((x) => x.id === resume.style.template)?.name ?? '')} · ${t(SCALE_CHOICES.find((x) => x.id === resume.style.scale)?.name ?? '')}`}>
             <fieldset className="grid gap-2">
               <legend className="mb-1 text-[15px] font-bold">{t('Template')}</legend>
@@ -191,7 +234,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
             </EditRow>
           </Group>
 
-          <Group title={t('Your details')} hint={t('Name, contact, photo, links')}>
+          <Group anchor="group-details" title={t('Your details')} hint={t('Name, contact, photo, links')} open={open.details} onOpenChange={(v) => setOpen((o) => ({ ...o, details: v }))}>
             <EditRow title={t('Name and contact')} summary={[p.fullName, p.title].filter(Boolean).join(' · ') || t('Not filled in yet')}>
             <Field label={t('Full name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
             <Field label={t('Job title')} hint={t('Short. For example: Graphic Designer.')} value={p.title} onChange={(title) => setProfile({ title })} />
@@ -229,15 +272,15 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
             </EditRow>
           </Group>
 
-          <Group title={t('Sections')} hint={t('Experience, education, skills and more. Drag the handle to reorder.')} count={resume.sections.length} defaultOpen>
+          <Group anchor="group-sections" title={t('Sections')} hint={t('Experience, education, skills and more. Drag the handle to reorder.')} count={resume.sections.length} open={open.sections} onOpenChange={(v) => setOpen((o) => ({ ...o, sections: v }))}>
             {resume.sections.length === 0 ? <p className="py-4 text-muted">{t('No sections yet. Add the first one below.')}</p> : null}
             <Sortable ids={resume.sections.map((s) => s.id)} onMove={(from, to) => setSections(moved(resume.sections, from, to))}>
-              {resume.sections.map((s) => (
+              {resume.sections.map((s, index) => (
                 <SortableRow key={s.id} id={s.id}>
                   <EditRow title={s.title || t('Untitled section')} summary={sectionSummary(s, t)}
                     handle={<DragHandle what={t('{title} section', { title: s.title || t('untitled') })} />}
                     actions={<RemoveButton what={t('{title} section', { title: s.title || t('untitled') })}
-                      onRemove={() => { if (window.confirm(t('Remove the “{title}” section and everything in it?', { title: s.title || t('Untitled') }))) setSections(resume.sections.filter((x) => x.id !== s.id)); }} />}>
+                      onRemove={() => removeSection(s, index)} />}>
                     <SectionForm section={s} onChange={(patch) => setSection(s.id, patch)} pick={pick} />
                   </EditRow>
                 </SortableRow>
@@ -251,10 +294,25 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
 
 
         <div className={cn('flex min-h-0 flex-col', pane === 'edit' && 'hidden lg:flex')}>
+          <fieldset className="flex items-center gap-2 border-b border-rule bg-paper px-4 py-1.5">
+            <legend className="sr-only">{t('Template')}</legend>
+            <span className="text-sm font-bold" aria-hidden>{t('Template')}</span>
+            <div className="grid flex-1 grid-cols-3 gap-1 sm:max-w-md">
+              {TEMPLATES.map((tp) => {
+                const on = resume.style.template === tp.id;
+                return (
+                  <label key={tp.id} className={cn('flex min-h-10 pointer-coarse:min-h-11 cursor-pointer items-center justify-center rounded-sm border px-2 text-center text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', on ? 'border-2 border-ink bg-ink text-paper' : 'border-muted hover:bg-tint')}>
+                    <input type="radio" name="template-quick" className="sr-only" checked={on} onChange={() => set({ style: { ...latest.get().style, template: tp.id } })} />
+                    {t(tp.name)}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
           <div className="hidden items-center justify-between gap-3 border-b border-rule bg-paper px-4 py-1.5 lg:flex">
             <p className="text-sm text-muted">
               {pageHeight && pages !== null ? (
-                <span className={cn('mr-2 rounded-sm border px-1.5 py-0.5 font-bold', pages > 2 ? 'border-ink bg-accent text-ink' : 'border-rule bg-tint text-ink')}>
+                <span className={cn('mr-2 rounded-sm border px-1.5 py-0.5 font-bold', pages > 2 ? 'border-ink bg-accent text-on-accent' : 'border-rule bg-tint text-ink')}>
                   {pages > 2 ? t('About {n} pages: too long. Aim for one or two.', { n: pages }) : pages === 1 ? t('About 1 page') : t('About {n} pages', { n: pages })}
                 </span>
               ) : null}
@@ -406,7 +464,7 @@ function SectionForm({ section: s, onChange, pick }: { section: Section; onChang
           <Field label={t('Name')} hint={t('For example: English.')} value={i.name} onChange={(name) => set({ name })} />
           <Field label={t('Level in words (optional)')} hint={t('For example: Native, Fluent, Conversational, Basic.')} value={i.label} onChange={(label) => set({ label })} />
           <fieldset>
-            <legend className="mb-1 text-[15px] font-semibold">Level shown as dots</legend>
+            <legend className="mb-1 text-[15px] font-semibold">{t('Level shown as dots')}</legend>
             <div className="flex flex-wrap gap-1.5">
               {[0, 1, 2, 3, 4, 5].map((n) => (
                 <label key={n} className={cn('flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm border px-2 text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', i.level === n ? 'border-2 border-ink bg-ink text-paper' : 'border-muted hover:bg-tint')}>

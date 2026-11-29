@@ -14,21 +14,21 @@ vi.mock('@/lib/fit', () => ({ fitToPages: vi.fn(async () => ({ ok: true, fit: 1 
 const initial = (): StoredResume => ({ id: 'a1', name: 'My CV', updatedAt: 1, resume: exampleResume('classic') });
 
 /** Holds the resume in state the way App does, and exposes the latest value to the test. */
-function Harness({ onState }: { onState: (i: StoredResume) => void }) {
+function Harness({ onState, saveState = 'saved' }: { onState: (i: StoredResume) => void; saveState?: 'saved' | 'saving' | 'failed' }) {
   const [item, setItem] = useState(initial);
   onState(item);
   return (
     <I18nProvider>
       <ToastProvider>
-        <Editor item={item} saveState="saved" onChange={(p) => setItem((i) => ({ ...i, ...p }))} onBack={() => {}} onReview={() => {}} />
+        <Editor item={item} saveState={saveState} onChange={(p) => setItem((i) => ({ ...i, ...p }))} onBack={() => {}} onReview={() => {}} />
       </ToastProvider>
     </I18nProvider>
   );
 }
 
-function setup() {
+function setup(saveState: 'saved' | 'saving' | 'failed' = 'saved') {
   let latest = initial();
-  render(<Harness onState={(i) => { latest = i; }} />);
+  render(<Harness saveState={saveState} onState={(i) => { latest = i; }} />);
   return { state: () => latest, user: userEvent.setup() };
 }
 
@@ -73,5 +73,49 @@ describe('Editor', () => {
     const sections = state().resume.sections;
     expect(sections).toHaveLength(before + 1);
     expect(sections.at(-1)).toMatchObject({ type: 'timeline', title: 'Co-curricular activities' });
+  });
+
+  it('shows the save status without an alert when all is well', () => {
+    setup();
+    expect(screen.getByText('Saved in this browser').closest('p')).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('warns with an alert that tells you to download a copy', () => {
+    setup('failed');
+    expect(screen.getByRole('alert')).toHaveTextContent(/Download a copy/i);
+  });
+
+  it('removes a section at once and Undo puts it back in the same place', async () => {
+    const { state, user } = setup();
+    const before = state().resume.sections.map((s) => s.id);
+    const target = state().resume.sections[1];
+    await user.click(screen.getByRole('button', { name: `Remove ${target.title} section` }));
+    expect(state().resume.sections.map((s) => s.id)).toEqual(before.filter((id) => id !== target.id));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(state().resume.sections.map((s) => s.id)).toEqual(before);
+  });
+
+  it('groups the formats in a Download menu', async () => {
+    const { user } = setup();
+    const button = screen.getByRole('button', { name: /Download/ });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('menuitem', { name: 'Save as PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Download .html' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('opens Design by default, remembers a choice, and switches template from above the preview', async () => {
+    localStorage.clear();
+    const { state, user } = setup();
+    const design = screen.getByRole('button', { name: /^Design/ });
+    expect(design).toHaveAttribute('aria-expanded', 'true');
+    await user.click(design);
+    expect(localStorage.getItem('cyv.designOpen')).toBe('0');
+    await user.click(screen.getByRole('radio', { name: 'Bold' }));
+    expect(state().resume.style.template).toBe('bold');
   });
 });

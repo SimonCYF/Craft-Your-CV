@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight,
   ClipboardCheck,
@@ -9,6 +9,9 @@ import {
   Layers,
   LayoutDashboard,
   LayoutTemplate,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -23,6 +26,8 @@ import { TemplateThumb } from '@/components/TemplateThumb';
 import { useToast } from '@/lib/toast';
 import { downloadResume } from '@/lib/files';
 import { COPY } from '@/copy';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { useSidebar } from '@/components/useSidebar';
 import { LanguageSelect, useI18n, type Translate } from '@/i18n';
 
 interface Props {
@@ -62,10 +67,65 @@ const STEPS: { name: string; text: string; go: 'templates' | 'review' }[] = [
 ];
 const ROLE_IDEAS = ['Software Engineer', 'Business Analyst', 'IT Support', 'Project Manager'];
 
-export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Props) {
+export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }: Props) {
   const say = useToast();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelToggleRef = useRef<HTMLButtonElement>(null);
+  const sb = useSidebar(toggleRef, panelToggleRef);
   const { t, tag, locale } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
+  /* Deleted resumes stay in storage until the Undo toast has expired */
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const pending = useRef(new Map<string, number>());
+  const remove = useRef(onRemove);
+  useEffect(() => {
+    remove.current = onRemove;
+  });
+  const list = useMemo(() => all.filter((r) => !hidden.has(r.id)), [all, hidden]);
+  useEffect(() => {
+    const timers = pending.current;
+    return () => {
+      timers.forEach((timer, id) => {
+        window.clearTimeout(timer);
+        remove.current(id);
+      });
+      timers.clear();
+    };
+  }, []);
+  function commit(id: string) {
+    const timer = pending.current.get(id);
+    if (timer === undefined) return;
+    window.clearTimeout(timer);
+    pending.current.delete(id);
+    remove.current(id);
+  }
+  function softDelete(r: StoredResume) {
+    /* Only the newest delete can be undone, so settle any earlier one now */
+    [...pending.current.keys()].forEach(commit);
+    const DELAY = 8000;
+    pending.current.set(
+      r.id,
+      window.setTimeout(() => commit(r.id), DELAY),
+    );
+    setHidden((h) => new Set(h).add(r.id));
+    say(t('Deleted “{name}”', { name: r.name || t('Untitled resume') }), {
+      duration: DELAY,
+      action: {
+        label: t('Undo'),
+        onClick: () => {
+          const timer = pending.current.get(r.id);
+          if (timer === undefined) return;
+          window.clearTimeout(timer);
+          pending.current.delete(r.id);
+          setHidden((h) => {
+            const n = new Set(h);
+            n.delete(r.id);
+            return n;
+          });
+        },
+      },
+    });
+  }
   const [view, setView] = useState<View>(list.length ? 'mine' : 'overview');
   const examples = useMemo(
     () =>
@@ -100,10 +160,14 @@ export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Pro
     }
   }
 
-  const Row = ({ r, version }: { r: StoredResume; version?: boolean }) => (
+  const row = (r: StoredResume, version?: boolean) => (
     <li
-      className={`grid items-center gap-3 border-b border-rule py-4 sm:grid-cols-[1fr_auto] ${version ? 'ml-6 rounded-sm bg-tint px-4 sm:ml-10' : ''}`}
+      key={r.id}
+      className={`grid items-center gap-3 border-b border-rule py-4 sm:grid-cols-[auto_1fr_auto] ${version ? 'ml-6 rounded-sm bg-tint px-4 sm:ml-10' : ''}`}
     >
+      <div className="hidden sm:block">
+        <TemplateThumb resume={r.resume} width={64} />
+      </div>
       <div className="min-w-0">
         <p className="truncate text-xl font-bold">{r.name || t('Untitled resume')}</p>
         <p className="text-[15px] text-muted">
@@ -160,16 +224,7 @@ export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Pro
           size="sm"
           variant="ghost"
           className="sm:ml-1 sm:rounded-l-none sm:border-l-rule sm:pl-3"
-          onClick={() => {
-            if (
-              window.confirm(
-                t('Delete “{name}” from this browser? This cannot be undone.', {
-                  name: r.name || t('Untitled resume'),
-                }),
-              )
-            )
-              onRemove(r.id);
-          }}
+          onClick={() => softDelete(r)}
         >
           <Trash2 />
           {t('Delete')}
@@ -210,36 +265,92 @@ export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Pro
     if (id === 'review') onReview();
     else if (id === 'upload') fileInput.current?.click();
     else goto(id);
+    if (sb.panelOpen) sb.close();
   };
 
   return (
-    <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
-      <aside
-        className="on-ink bg-ink text-paper lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col"
-        aria-label={t('Home menu')}
-      >
-        <div className="flex items-center justify-between gap-3 px-4 pt-4 lg:block lg:px-5 lg:pt-6">
+    <div
+      className={`min-h-screen bg-paper lg:grid motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-200 ${sb.rail ? 'lg:grid-cols-[64px_minmax(0,1fr)]' : 'lg:grid-cols-[272px_minmax(0,1fr)]'}`}
+    >
+      {!sb.desktop && (
+        <div className="on-ink flex items-center gap-3 bg-ink px-2 py-1 text-paper">
+          <button
+            ref={toggleRef}
+            type="button"
+            aria-label={t('Expand sidebar')}
+            aria-expanded={sb.panelOpen}
+            aria-controls="home-sidebar"
+            onClick={sb.open}
+            className="inline-flex size-11 items-center justify-center rounded-sm border-2 border-transparent hover:border-paper"
+          >
+            <Menu className="size-5" aria-hidden />
+          </button>
           <p className="text-lg font-extrabold">
             <span className="text-accent">CV</span> {COPY.appName}
           </p>
-          <LanguageSelect className="min-h-10 rounded-sm border border-paper bg-ink px-2 text-[15px] font-semibold text-paper lg:mt-4 lg:w-full" />
         </div>
-        <nav className="flex gap-1 overflow-x-auto py-3 pl-3 pr-10 [mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] lg:mt-4 lg:flex-1 lg:flex-col lg:overflow-visible lg:px-3 lg:[mask-image:none]">
+      )}
+      {sb.panelOpen && (
+        <div
+          data-testid="sidebar-scrim"
+          aria-hidden
+          className="fixed inset-0 z-30 bg-scrim/60 lg:hidden"
+          onClick={sb.close}
+        />
+      )}
+      <aside
+        id="home-sidebar"
+        className={`on-ink overflow-hidden bg-ink text-paper lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${sb.panelOpen ? 'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:flex max-lg:w-72 max-lg:max-w-[85vw] max-lg:flex-col max-lg:overflow-y-auto' : 'max-lg:hidden'}`}
+        aria-label={t('Home menu')}
+      >
+        <div
+          className={`flex items-center justify-between gap-2 px-3 pt-4 ${sb.rail ? 'lg:flex-col lg:px-2' : 'lg:px-4 lg:pt-5'}`}
+        >
+          <p className="text-lg font-extrabold">
+            <span className="text-accent">CV</span>
+            <span className={sb.rail ? 'hidden' : ''}> {COPY.appName}</span>
+          </p>
+          <button
+            ref={panelToggleRef}
+            type="button"
+            aria-label={t(sb.rail ? 'Expand sidebar' : 'Collapse sidebar')}
+            aria-expanded={sb.desktop ? !sb.collapsed : true}
+            aria-controls="home-sidebar"
+            onClick={() => (sb.desktop ? sb.setCollapsed(!sb.collapsed) : sb.close())}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm border-2 border-transparent hover:border-paper"
+          >
+            {sb.rail ? (
+              <PanelLeftOpen className="size-5" aria-hidden />
+            ) : (
+              <PanelLeftClose className="size-5" aria-hidden />
+            )}
+          </button>
+        </div>
+        <div className={`px-3 pt-2 lg:px-4 ${sb.rail ? 'hidden' : ''}`}>
+          <LanguageSelect className="min-h-11 w-full rounded-sm border border-paper bg-ink px-2 text-[15px] font-semibold text-paper" />
+          <ThemeToggle className="mt-3 w-full" />
+        </div>
+        <nav
+          className={`flex flex-col gap-1 px-3 py-3 lg:mt-2 lg:flex-1 ${sb.rail ? 'lg:px-2' : ''}`}
+        >
           {NAV.map((n) => {
             const on = n.id === view;
+            const label = t(n.label);
             return (
               <button
                 key={n.id}
                 type="button"
                 aria-current={on ? 'page' : undefined}
+                aria-label={sb.rail ? label : undefined}
+                title={sb.rail ? label : undefined}
                 onClick={() => run(n.id)}
-                className={`flex min-h-12 shrink-0 items-center gap-3 rounded-sm border-2 px-3 text-left transition-colors duration-150 ${on ? 'border-accent bg-accent text-ink' : 'border-transparent hover:border-paper'}`}
+                className={`flex min-h-12 shrink-0 items-center gap-3 rounded-sm border-2 px-3 text-left transition-colors duration-150 ${sb.rail ? 'justify-center px-0' : ''} ${on ? 'border-accent bg-accent text-on-accent' : 'border-transparent hover:border-paper'}`}
               >
                 <n.icon className="size-5 shrink-0" aria-hidden />
-                <span className="min-w-0">
-                  <span className="block font-bold">{t(n.label)}</span>
+                <span className={`min-w-0 ${sb.rail ? 'hidden' : ''}`}>
+                  <span className="block font-bold">{label}</span>
                   <span
-                    className={`hidden truncate text-sm lg:block ${on ? 'text-ink' : 'text-on-ink-muted'}`}
+                    className={`truncate text-sm block ${on ? 'text-on-accent' : 'text-on-ink-muted'}`}
                   >
                     {n.id === 'mine' && list.length
                       ? t('{n} saved', { n: list.length })
@@ -258,7 +369,7 @@ export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Pro
           aria-label={t('Upload a resume file')}
           onChange={(e) => upload(e.target.files?.[0])}
         />
-        <div className="hidden px-5 pb-5 text-sm text-on-ink-muted lg:block">
+        <div className={`px-5 pb-5 text-sm text-on-ink-muted ${sb.rail ? 'hidden' : ''}`}>
           <p>{t('No sign-up. No tracking. Your data stays on your device.')}</p>
           <p className="mt-2">
             {t('Need help?')}{' '}
@@ -269,7 +380,7 @@ export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Pro
         </div>
       </aside>
 
-      <div className="min-w-0">
+      <div className="min-w-0" inert={sb.panelOpen || undefined}>
         <nav
           aria-label={t('Breadcrumb')}
           className="border-b border-rule px-5 py-3 text-[15px] sm:px-10"
@@ -278,7 +389,7 @@ export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Pro
             <li>
               <button
                 type="button"
-                className="font-semibold underline-offset-2 hover:underline"
+                className="inline-flex min-h-11 items-center font-semibold underline-offset-2 hover:underline"
                 onClick={() => goto('overview')}
               >
                 {t('Home')}
@@ -325,7 +436,7 @@ export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Pro
                   </div>
                 </div>
                 <div className="rise hidden lg:block" aria-hidden>
-                  <div className="-rotate-2 rounded-sm bg-paper p-2 shadow-[0_18px_40px_-12px_rgba(0,0,0,.55)] transition-transform duration-500 ease-out hover:rotate-0">
+                  <div className="-rotate-2 rounded-sm bg-paper p-2 shadow-[0_18px_40px_-12px_color-mix(in_srgb,var(--color-shadow)_55%,transparent)] transition-transform duration-500 ease-out hover:rotate-0">
                     <TemplateThumb resume={examples.classic} width={240} eager />
                   </div>
                 </div>
@@ -427,10 +538,8 @@ export default function Home({ list, onCreate, onOpen, onRemove, onReview }: Pro
                   <ul>
                     {roots.map((r) => (
                       <Fragment key={r.id}>
-                        <Row r={r} />
-                        {versionsOf(r.id).map((v) => (
-                          <Row key={v.id} r={v} version />
-                        ))}
+                        {row(r)}
+                        {versionsOf(r.id).map((v) => row(v, true))}
                       </Fragment>
                     ))}
                   </ul>
@@ -503,7 +612,7 @@ function TailorDialog({
                   <button
                     type="button"
                     onClick={() => setRole(r)}
-                    className="min-h-9 rounded-sm border border-muted px-2.5 text-sm font-semibold hover:border-ink hover:bg-tint"
+                    className="min-h-10 pointer-coarse:min-h-11 rounded-sm border border-muted px-2.5 text-sm font-semibold hover:border-ink hover:bg-tint"
                   >
                     {r}
                   </button>

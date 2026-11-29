@@ -14,7 +14,6 @@ export type SaveState = 'saved' | 'saving' | 'failed';
 const routeId = () => (location.hash.startsWith('#/edit/') ? location.hash.slice(7) : null);
 /** null when not on the review page; otherwise the resume to review ('' for none picked) */
 const reviewRoute = () => (/^#\/review(\/|$)/.test(location.hash) ? location.hash.slice(9) : null);
-//locatcontiion
 function Shell() {
   const say = useToast();
   const t = useT();

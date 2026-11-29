@@ -10,14 +10,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'border-ink bg-ink text-paper hover:bg-ink-hover hover:border-ink-hover',
-        accent: 'border-ink bg-accent text-ink hover:bg-accent-hover',
+        accent: 'border-ink bg-accent text-on-accent hover:bg-accent-hover',
         outline: 'border-ink bg-transparent text-ink hover:bg-ink hover:text-paper',
         ghost: 'border-transparent bg-transparent text-ink hover:bg-tint',
       },
       size: {
         md: 'min-h-11 px-4 text-[15px]',
-        sm: 'min-h-10 px-3 text-sm',
-        icon: 'size-10 p-0',
+        sm: 'min-h-10 px-3 text-sm pointer-coarse:min-h-11',
+        icon: 'size-10 p-0 pointer-coarse:size-11',
       },
     },
     defaultVariants: { variant: 'outline', size: 'md' },

@@ -41,6 +41,8 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
       if (!d) return;
       d.querySelectorAll('[data-page-guide]').forEach((n) => n.remove());
       if (!pageHeight) { onMeasure?.(null); return; }
+      const guide = getComputedStyle(document.documentElement).getPropertyValue('--color-guide').trim() || 'red';
+      const sheet = getComputedStyle(document.documentElement).getPropertyValue('--color-sheet').trim() || 'white';
       const n = Math.max(1, Math.ceil((d.documentElement.scrollHeight - 2) / pageHeight));
       onMeasure?.(n);
       if (!paged) return;
@@ -48,10 +50,10 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
         const line = d.createElement('div');
         line.setAttribute('data-page-guide', '');
         line.setAttribute('aria-hidden', 'true');
-        line.style.cssText = `position:absolute;left:0;right:0;top:${k * pageHeight}px;border-top:2px dashed #d33;z-index:2147483647;pointer-events:none`;
+        line.style.cssText = `position:absolute;left:0;right:0;top:${k * pageHeight}px;border-top:2px dashed ${guide};z-index:2147483647;pointer-events:none`;
         const label = d.createElement('span');
         label.textContent = `Page ${k + 1} starts about here`;
-        label.style.cssText = 'position:absolute;right:6px;top:2px;font:700 11px/1.4 sans-serif;color:#d33;background:#fff;padding:0 6px;border-radius:3px';
+        label.style.cssText = `position:absolute;right:6px;top:2px;font:700 11px/1.4 sans-serif;color:${guide};background:${sheet};padding:0 6px;border-radius:3px`;
         line.appendChild(label);
         d.body.appendChild(line);
       }
@@ -71,7 +73,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
         try { frame.current?.contentWindow?.scrollTo({ top: scroll.current, behavior: 'instant' as ScrollBehavior }); } catch { /* frame not ready */ }
         measure();
       }}
-      className={paged ? 'h-full border-0 bg-paper shadow-[0_0_0_1px_var(--color-rule)]' : 'h-full border-0 bg-paper'}
+      className={paged ? 'h-full border-0 bg-sheet shadow-[0_0_0_1px_var(--color-edge)]' : 'h-full border-0 bg-sheet'}
       style={{ width: phone ? 390 : paged ? A4_WIDTH : '100%', maxWidth: '100%' }}
     />
   );

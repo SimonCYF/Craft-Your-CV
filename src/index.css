@@ -12,10 +12,39 @@
   --color-muted: #4d4d4d;
   --color-rule: #d6d6d1;
   --color-on-ink-muted: #cfcfcf;
+  --color-on-accent: #262626;
+  --color-sheet: #ffffff;
+  --color-edge: #d6d6d1;
+  --color-guide: #d33333;
+  --color-scrim: #262626;
+  --color-shadow: #000000;
   --font-sans: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius-sm: 4px;
   --radius-md: 4px;
   --radius-lg: 4px;
+}
+
+/* Dark palette: same tokens, new values. Light unless the person picks Dark (data-theme="dark" on <html>); the system setting is ignored.
+   Bars and the sidebar (.on-ink) stay dark in both themes by re-declaring the tokens inside them. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #ececec;
+  --color-ink-hover: #ffffff;
+  --color-paper: #1b1b1b;
+  --color-tint: #121212;
+  --color-sand: #2e2c1a;
+  --color-muted: #b0b0b0;
+  --color-rule: #484848;
+  --color-scrim: #000000;
+  --color-edge: #8a8a8a;
+}
+:root[data-theme="dark"] .on-ink {
+  --color-ink: #0c0c0c;
+  --color-ink-hover: #2a2a2a;
+  --color-paper: #f2f2f2;
+  --color-on-ink-muted: #b8b8b8;
+  --color-rule: #3d3d3d;
 }
 
 @layer base {
@@ -23,12 +52,14 @@
   body { margin: 0; font-family: var(--font-sans); color: var(--color-ink); background: var(--color-tint); font-size: 16px; line-height: 1.5; }
   :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 4px; }
   .on-ink :focus-visible { outline-color: var(--color-accent); }
+  /* Anything on a yellow surface keeps dark text in both themes */
+  .bg-accent { color: var(--color-on-accent); }
   button { cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 }
 
 /* Browser surfaces themed from the palette */
-::selection { background: var(--color-accent); color: var(--color-ink); }
+::selection { background: var(--color-accent); color: var(--color-on-accent); }
 html { scrollbar-color: var(--color-muted) transparent; scrollbar-width: thin; }
 input, textarea, select { caret-color: var(--color-ink); }
 table, .tabular { font-variant-numeric: tabular-nums; }

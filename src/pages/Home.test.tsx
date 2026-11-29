@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Home from './Home';
 import { I18nProvider } from '@/i18n';
 import { ToastProvider } from '@/lib/toast';
@@ -15,9 +15,20 @@ const list: StoredResume[] = [
 ];
 
 function setup(items: StoredResume[]) {
-  const props = { onCreate: vi.fn(() => 'new'), onOpen: vi.fn(), onRemove: vi.fn(), onReview: vi.fn() };
-  render(<I18nProvider><ToastProvider><Home list={items} {...props} /></ToastProvider></I18nProvider>);
-  return { ...props, user: userEvent.setup() };
+  const props = {
+    onCreate: vi.fn(() => 'new'),
+    onOpen: vi.fn(),
+    onRemove: vi.fn(),
+    onReview: vi.fn(),
+  };
+  const { unmount } = render(
+    <I18nProvider>
+      <ToastProvider>
+        <Home list={items} {...props} />
+      </ToastProvider>
+    </I18nProvider>,
+  );
+  return { ...props, unmount, user: userEvent.setup() };
 }
 
 describe('Home', () => {
@@ -39,5 +50,81 @@ describe('Home', () => {
     await screen.findByText('Design CV');
     await user.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
     expect(onOpen).toHaveBeenCalledWith('b');
+  });
+
+  it('shows a thumbnail of each saved resume', async () => {
+    const { user } = setup(list);
+    await user.click(screen.getByRole('button', { name: /My resumes/ }));
+    await screen.findByText('Backend CV');
+    const frames = document.querySelectorAll('li iframe[sandbox=""]');
+    expect(frames).toHaveLength(2);
+    expect(frames[0].getAttribute('srcdoc')).toContain('<html');
+  });
+
+  describe('deleting', () => {
+    afterEach(() => vi.useRealTimers());
+
+    async function del() {
+      const { user, onRemove, unmount } = setup(list);
+      await user.click(screen.getByRole('button', { name: /My resumes/ }));
+      await screen.findByText('Backend CV');
+      await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+      return { user, onRemove, unmount };
+    }
+
+    it('hides the resume at once and restores it on Undo', async () => {
+      const { user, onRemove } = await del();
+      expect(screen.queryByText('Backend CV')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(screen.getByText('Backend CV')).toBeInTheDocument();
+      expect(onRemove).not.toHaveBeenCalled();
+    });
+
+    it('removes from storage after the toast expires', () => {
+      vi.useFakeTimers();
+      const { onRemove } = setup(list);
+      fireEvent.click(screen.getByRole('button', { name: /My resumes/ }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+      expect(onRemove).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(8000);
+      });
+      expect(onRemove).toHaveBeenCalledWith('a');
+    });
+
+    it('commits the delete when leaving the page', async () => {
+      const { onRemove, unmount } = await del();
+      expect(onRemove).not.toHaveBeenCalled();
+      unmount();
+      expect(onRemove).toHaveBeenCalledWith('a');
+    });
+  });
+
+  describe('sidebar', () => {
+    afterEach(() => localStorage.clear());
+
+    it('collapses to a rail, expands again and remembers the choice', async () => {
+      localStorage.clear();
+      const { user, unmount } = setup(list);
+      const btn = screen.getByRole('button', { name: 'Collapse sidebar' });
+      expect(btn).toHaveAttribute('aria-expanded', 'true');
+      expect(btn).toHaveAttribute('aria-controls', 'home-sidebar');
+      await user.click(btn);
+      const open = screen.getByRole('button', { name: 'Expand sidebar' });
+      expect(open).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('button', { name: 'Craft a resume' })).toHaveAttribute(
+        'title',
+        'Craft a resume',
+      );
+      expect(localStorage.getItem('cyv-sidebar')).toBe('collapsed');
+      unmount();
+      setup(list);
+      await user.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+      expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(localStorage.getItem('cyv-sidebar')).toBe('expanded');
+    });
   });
 });

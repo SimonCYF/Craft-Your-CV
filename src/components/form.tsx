@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -10,11 +10,12 @@ import { Input, Label, Textarea } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { useT } from '@/i18n';
+import { useToast } from '@/lib/toast';
 
 /* The form pieces the editor is built from: a labelled field, a collapsible panel, lists you can drag into order. */
 
-export function Field({ label, value, onChange, hint, multiline, rows = 3, type = 'text' }: {
-  label: string; value: string; onChange: (v: string) => void; hint?: string; multiline?: boolean; rows?: number; type?: string;
+export function Field({ label, value, onChange, hint, placeholder, multiline, rows = 3, type = 'text' }: {
+  label: string; value: string; onChange: (v: string) => void; hint?: string; /** grey example text; never saved */ placeholder?: string; multiline?: boolean; rows?: number; type?: string;
 }) {
   const id = useId();
   const describedBy = hint ? id + '-h' : undefined;
@@ -23,8 +24,8 @@ export function Field({ label, value, onChange, hint, multiline, rows = 3, type 
       <Label htmlFor={id}>{label}</Label>
       {hint ? <p id={id + '-h'} className="text-sm text-muted">{hint}</p> : null}
       {multiline
-        ? <Textarea id={id} rows={rows} value={value} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />
-        : <Input id={id} type={type} autoComplete="off" value={value} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />}
+        ? <Textarea id={id} rows={rows} value={value} placeholder={placeholder} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />
+        : <Input id={id} type={type} autoComplete="off" placeholder={placeholder} value={value} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />}
     </div>
   );
 }
@@ -75,7 +76,7 @@ export function DragHandle({ what }: { what: string }) {
   const { attributes, listeners, setActivator } = ctx;
   return (
     <button type="button" ref={setActivator} {...attributes} {...listeners} aria-label={t('Drag to move {what}', { what })} title={t('Drag to reorder')}
-      className="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted hover:bg-tint hover:text-ink active:cursor-grabbing">
+      className="relative flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-tint hover:text-ink active:cursor-grabbing">
       <GripVertical className="size-5" />
     </button>
   );
@@ -113,11 +114,17 @@ export function Panel({ title, children, defaultOpen = false, actions, handle, l
 }
 
 /** A wrapper that stays closed until opened, then drops down to show what is inside. Keeps a long editor short. */
-export function Group({ title, hint, count, children, defaultOpen = false }: { title: string; hint?: string; count?: number; children: ReactNode; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+export function Group({ title, hint, count, children, defaultOpen = false, open: controlled, onOpenChange, anchor }: {
+  title: string; hint?: string; count?: number; children: ReactNode; defaultOpen?: boolean;
+  /** Pass `open` + `onOpenChange` to let the parent open or remember the group. `anchor` becomes the element id (for scrolling to it). */
+  open?: boolean; onOpenChange?: (open: boolean) => void; anchor?: string;
+}) {
+  const [inner, setInner] = useState(defaultOpen);
+  const open = controlled ?? inner;
+  const setOpen = (v: boolean) => { setInner(v); onOpenChange?.(v); };
   const id = useId();
   return (
-    <section className="mt-3 rounded-sm border-2 border-ink bg-paper">
+    <section id={anchor} className="mt-3 scroll-mt-3 rounded-sm border-2 border-ink bg-paper">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-14 w-full items-center gap-3 px-3 text-left">
         <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
         <span className="min-w-0 flex-1">
@@ -163,6 +170,10 @@ export function ListEditor<T>({ items, onChange, noun, label, blank, children }:
   children: (item: T, set: (patch: Partial<T>) => void) => ReactNode;
 }) {
   const t = useT();
+  const say = useToast();
+  /* Undo restores into the list as it is now, not as it was when the item was removed */
+  const live = useRef({ items, onChange });
+  useEffect(() => { live.current = { items, onChange }; });
   /* Remount panels when the order or count changes so each keeps the right open state */
   const [stamp, setStamp] = useState(0);
   const [justAdded, setJustAdded] = useState(-1);
@@ -180,7 +191,14 @@ export function ListEditor<T>({ items, onChange, noun, label, blank, children }:
                 title={name}
                 defaultOpen={i === justAdded}
                 handle={<DragHandle what={name} />}
-                actions={<RemoveButton what={name} onRemove={() => { if (window.confirm(t('Remove “{name}”?', { name }))) change(items.filter((_, j) => j !== i)); }} />}
+                actions={<RemoveButton what={name} onRemove={() => {
+                  const gone = item;
+                  change(items.filter((_, j) => j !== i));
+                  say(t('Removed “{name}”', { name }), { action: { label: t('Undo'), onClick: () => {
+                    const now = live.current.items.slice(); const at = Math.min(i, now.length);
+                    now.splice(at, 0, gone); setJustAdded(at); setStamp((n) => n + 1); live.current.onChange(now);
+                  } }, duration: 8000 });
+                }} />}
               >
                 {children(item, (patch) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x))))}
               </Panel>
@@ -194,8 +212,11 @@ export function ListEditor<T>({ items, onChange, noun, label, blank, children }:
 }
 
 /** Bullet points, one box each. Enter adds the next one; pasting several lines makes several bullets. */
-export function BulletsEditor({ label, hint, items, onChange }: { label: string; hint?: string; items: string[]; onChange: (items: string[]) => void }) {
+export function BulletsEditor({ label, hint, placeholder, items, onChange }: { label: string; hint?: string; placeholder?: string; items: string[]; onChange: (items: string[]) => void }) {
   const t = useT();
+  const say = useToast();
+  const live = useRef({ items, onChange });
+  useEffect(() => { live.current = { items, onChange }; });
   const [stamp, setStamp] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const ids = items.map((_, i) => `${stamp}-${i}`);
@@ -214,6 +235,7 @@ export function BulletsEditor({ label, hint, items, onChange }: { label: string;
             <Textarea
               rows={1}
               value={text}
+              placeholder={placeholder}
               aria-label={t('Bullet {n}', { n: i + 1 })}
               className="min-h-11 [field-sizing:content]"
               onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
@@ -230,7 +252,12 @@ export function BulletsEditor({ label, hint, items, onChange }: { label: string;
                 restamp(next);
               }}
             />
-            <RemoveButton what={t('bullet {n}', { n: i + 1 })} onRemove={() => restamp(items.filter((_, j) => j !== i))} />
+            <RemoveButton what={t('bullet {n}', { n: i + 1 })} onRemove={() => {
+              restamp(items.filter((_, j) => j !== i));
+              say(t('Removed bullet {n}', { n: i + 1 }), { action: { label: t('Undo'), onClick: () => {
+                const now = live.current.items.slice(); now.splice(Math.min(i, now.length), 0, text); setStamp((n) => n + 1); live.current.onChange(now);
+              } }, duration: 8000 });
+            }} />
           </SortableRow>
         ))}
       </Sortable>
@@ -250,7 +277,7 @@ export function ImageField({ label, hint, value, onPick, onRemove, shape = 'squa
       <Label htmlFor={id}>{label}</Label>
       {hint ? <p className="text-sm text-muted">{hint}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
-        {value ? <img src={value} alt="" className={cn('rounded-sm border border-rule bg-white', shape === 'square' ? 'size-14 object-contain p-0.5' : shape === 'portrait' ? 'aspect-[4/5] w-24 object-cover' : 'max-h-28 w-40 object-contain')} /> : null}
+        {value ? <img src={value} alt="" className={cn('rounded-sm border border-rule bg-sheet', shape === 'square' ? 'size-14 object-contain p-0.5' : shape === 'portrait' ? 'aspect-[4/5] w-24 object-cover' : 'max-h-28 w-40 object-contain')} /> : null}
         <input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif"
           className="max-w-full text-[15px] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-sm file:border-2 file:border-solid file:border-ink file:bg-paper file:px-3 file:font-bold"
           onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onPick(file); }} />
