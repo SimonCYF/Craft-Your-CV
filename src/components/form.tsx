@@ -4,11 +4,10 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, GripVertical, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, GripVertical, Minus, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { useT } from '@/i18n';
 import { useToast } from '@/lib/toast';
 
@@ -113,55 +112,60 @@ export function Panel({ title, children, defaultOpen = false, actions, handle, l
   );
 }
 
-/** A wrapper that stays closed until opened, then drops down to show what is inside. Keeps a long editor short. */
-export function Group({ title, hint, count, children, defaultOpen = false, open: controlled, onOpenChange, anchor }: {
-  title: string; hint?: string; count?: number; children: ReactNode; defaultOpen?: boolean;
-  /** Pass `open` + `onOpenChange` to let the parent open or remember the group. `anchor` becomes the element id (for scrolling to it). */
+/** A titled block that opens and closes. `summary` is a one-line hint of what is inside (shown while closed or open). */
+export function Disclosure({ title, summary, count, children, open, onOpenChange, anchor, alwaysOpen }: {
+  title: string; summary?: string; count?: number; children: ReactNode;
   open?: boolean; onOpenChange?: (open: boolean) => void; anchor?: string;
+  /** A card that is never collapsed: no toggle button, just a heading. */
+  alwaysOpen?: boolean;
 }) {
-  const [inner, setInner] = useState(defaultOpen);
-  const open = controlled ?? inner;
-  const setOpen = (v: boolean) => { setInner(v); onOpenChange?.(v); };
   const id = useId();
+  const isOpen = alwaysOpen || !!open;
   return (
     <section id={anchor} className="mt-3 scroll-mt-3 rounded-sm border-2 border-ink bg-paper">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-14 w-full items-center gap-3 px-3 text-left">
-        <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold">{title}</span>
-          {hint ? <span className="block truncate text-sm text-muted">{hint}</span> : null}
-        </span>
-        {count !== undefined ? <span className="rounded-sm bg-ink px-2 text-sm font-bold text-paper">{count}</span> : null}
-      </button>
-      <div id={id} hidden={!open} className="border-t border-rule px-3 pb-3">{open ? children : null}</div>
+      {alwaysOpen ? (
+        <h2 className="px-3 pt-3 text-lg font-semibold">{title}</h2>
+      ) : (
+        <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpenChange?.(!isOpen)} className="flex min-h-14 w-full items-center gap-3 px-3 text-left">
+          <ChevronDown className={cn('size-5 shrink-0 transition-transform', isOpen && 'rotate-180')} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-semibold">{title}</span>
+            {summary ? <span className="block truncate text-sm text-muted">{summary}</span> : null}
+          </span>
+          {count !== undefined ? <span className="rounded-sm bg-ink px-2 text-sm font-bold text-paper">{count}</span> : null}
+        </button>
+      )}
+      <div id={id} hidden={!isOpen} className={cn('px-3 pb-3', !alwaysOpen && 'border-t border-rule')}>{isOpen ? children : null}</div>
     </section>
   );
 }
 
-/** One line in the editor: a name and a short summary. "Edit" opens its form in a panel beside the preview. */
-export function EditRow({ title, summary, children, handle, actions }: { title: string; summary?: string; children: ReactNode; handle?: ReactNode; actions?: ReactNode }) {
-  const t = useT();
+/** One section in the accordion: a row you press to open its editor below. Drag handle and remove sit beside it, quietly. */
+export function AccordionRow({ id, title, status, open, onToggle, handle, actions, children }: {
+  id: string; title: string; status: string; open: boolean; onToggle: () => void; handle?: ReactNode; actions?: ReactNode; children: ReactNode;
+}) {
+  const panel = useId();
   return (
-    <div className="flex items-center gap-1 border-b border-rule py-1.5 last:border-b-0">
-      {handle}
-      <div className="min-w-0 flex-1 py-1">
-        <p className="truncate font-bold">{title}</p>
-        {summary ? <p className="truncate text-sm text-muted">{summary}</p> : null}
+    <div id={id} className={cn('scroll-mt-3 border-b border-rule last:border-b-0', open && 'bg-tint/40')}>
+      <div className="flex items-center gap-0.5">
+        {handle}
+        <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 py-1.5 text-left hover:bg-tint">
+          <ChevronDown className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-bold">{title}</span>
+            <span className="block truncate text-sm text-muted">{status}</span>
+          </span>
+        </button>
+        {actions}
       </div>
-      <Dialog>
-        <DialogTrigger asChild><Button size="sm"><Pencil />{t('Edit')}</Button></DialogTrigger>
-        <DialogContent drawer title={title} description={t('Changes save by themselves and show in the preview.')}>
-          <div className="grid grid-cols-1 gap-3.5">{children}</div>
-        </DialogContent>
-      </Dialog>
-      {actions}
+      <div id={panel} hidden={!open} className="grid grid-cols-1 gap-3.5 px-2 pb-4 pt-1">{open ? children : null}</div>
     </div>
   );
 }
 
-export function RemoveButton({ what, onRemove }: { what: string; onRemove: () => void }) {
+export function RemoveButton({ what, onRemove, quiet }: { what: string; onRemove: () => void; quiet?: boolean }) {
   const t = useT();
-  return <Button variant="ghost" size="icon" aria-label={t('Remove {what}', { what })} onClick={onRemove}><Trash2 /></Button>;
+  return <Button variant="ghost" size="icon" className={quiet ? 'text-muted hover:text-ink' : undefined} aria-label={t('Remove {what}', { what })} onClick={onRemove}><Trash2 /></Button>;
 }
 
 /** A list you can add to, drag into order and remove from: jobs, projects, links, skill groups… */

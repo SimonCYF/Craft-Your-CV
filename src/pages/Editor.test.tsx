@@ -39,24 +39,86 @@ describe('Editor', () => {
   it('renders the sample resume', () => {
     setup();
     expect(screen.getByLabelText('Name of this resume (only you see it)')).toHaveValue('My CV');
-    expect(screen.getByText('Design')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Customise look/ })).toBeInTheDocument();
     expect(screen.getByText('Your details')).toBeInTheDocument();
     expect(document.querySelector('iframe')!.getAttribute('srcdoc')).toContain('Alex Tan');
     expect(screen.getByRole('button', { name: /Download/ })).toBeInTheDocument();
     expect(screen.getByText('Saved in this browser')).toBeInTheDocument();
   });
 
-  it('editing the name field updates the resume state and the preview document', async () => {
+  it('editing the name field updates the resume state and the preview document, with no dialog', async () => {
     const { state, user } = setup();
-    await user.click(screen.getByRole('button', { name: /Your details/ }));
-    const row = screen.getByText('Name and contact').closest('div.flex') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Edit' }));
-    const field = await screen.findByLabelText('Full name');
+    const field = screen.getByLabelText('Full name');
     await user.clear(field);
     await user.type(field, 'Jo Lim');
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(state().resume.profile.fullName).toBe('Jo Lim');
     const frame = document.querySelector('iframe')!;
     await vi.waitFor(() => expect(frame.getAttribute('srcdoc')).toContain('Jo Lim'));
+    for (const label of ['Job title', 'Email', 'Phone (optional)', 'City, country']) expect(screen.getByLabelText(label)).toBeInTheDocument();
+  });
+
+  it('Add more details toggles and shows the Photo, Links and QR editors inline', async () => {
+    localStorage.clear();
+    const { user } = setup();
+    const toggle = screen.getByRole('button', { name: /Add more details/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Your picture')).toBeNull();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Your picture')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add link' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Web address the code opens')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('summarises what Add more details already holds', () => {
+    localStorage.clear();
+    start = () => { const r = exampleResume('classic'); r.profile.links = [{ label: 'A', url: 'https://a.example' }, { label: 'B', url: 'https://b.example' }]; return r; };
+    setup();
+    expect(screen.getByRole('button', { name: /Add more details/ })).toHaveTextContent('2 links');
+    start = () => exampleResume('classic');
+  });
+
+  it('opens one section at a time and shows a status on each row', async () => {
+    const { state, user } = setup();
+    const [first, second] = state().resume.sections;
+    const rowButton = (title: string) => screen.getByRole('button', { name: new RegExp('^' + title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) , expanded: undefined });
+    const a = rowButton(first.title);
+    const b = rowButton(second.title);
+    expect(a).toHaveAttribute('aria-expanded', 'false');
+    expect(a).toHaveTextContent(/Empty|\d+ (entry|entries|item|items|picture|pictures)|\S/);
+    await user.click(a);
+    expect(a).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByLabelText('Section title')).toHaveLength(1);
+    await user.click(b);
+    expect(a).toHaveAttribute('aria-expanded', 'false');
+    expect(b).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByLabelText('Section title')).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows Empty for a new section with nothing in it', async () => {
+    start = () => blankResume('classic');
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: /Add section/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /Co-curricular activities/ }));
+    expect(screen.getByRole('button', { name: /^Co-curricular activities/ })).toHaveTextContent('Empty');
+  });
+
+  it('Customise look is collapsed by default and remembers being opened', async () => {
+    localStorage.clear();
+    const { user } = setup();
+    const look = screen.getByRole('button', { name: /Customise look/ });
+    expect(look).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Text size')).toBeNull();
+    await user.click(look);
+    expect(look).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Text size')).toBeInTheDocument();
+    expect(localStorage.getItem('cyv.lookOpen')).toBe('1');
   });
 
   it('renaming the resume goes through onChange', async () => {
@@ -111,13 +173,8 @@ describe('Editor', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('opens Design by default, remembers a choice, and switches template from above the preview', async () => {
-    localStorage.clear();
+  it('switches template from above the preview', async () => {
     const { state, user } = setup();
-    const design = screen.getByRole('button', { name: /^Design/ });
-    expect(design).toHaveAttribute('aria-expanded', 'true');
-    await user.click(design);
-    expect(localStorage.getItem('cyv.designOpen')).toBe('0');
     await user.click(screen.getByRole('radio', { name: 'Bold' }));
     expect(state().resume.style.template).toBe('bold');
   });
