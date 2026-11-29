@@ -8,7 +8,7 @@ import { contrast } from '@/render/shared';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/ui/dialog';
-import { BulletsEditor, DragHandle, EditRow, Field, Group, ImageField, ListEditor, Panel, RemoveButton, Sortable, SortableRow, moved } from '@/components/form';
+import { BulletsEditor, DragHandle, EditRow, Field, Group, ImageField, ListEditor, RemoveButton, Sortable, SortableRow, moved } from '@/components/form';
 import { Preview, type PreviewHandle } from '@/components/Preview';
 import { useToast } from '@/lib/toast';
 import { fitToPages } from '@/lib/fit';
@@ -54,12 +54,14 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
   const [pane, setPane] = useState<'edit' | 'preview'>('edit');   // small screens show one at a time
   const [fitFailed, setFitFailed] = useState(false);
   const { pages: limit } = resume.style;
+  const fitFailedShown = !!limit && !!pageHeight && fitFailed;   // no limit: nothing can fail
 
   /* With a page limit, find the largest text size that still fits (measured at A4 width, independent of the stored size) and keep it in the resume.
      The key is the resume drawn at full size, so storing the result does not set this off again. */
+  const set = (patch: Partial<Resume>) => onChange({ resume: { ...resume, ...patch } });
   const fitKey = useMemo(() => JSON.stringify({ ...resume, style: { ...resume.style, fit: 1 } }), [resume]);
   useEffect(() => {
-    if (!limit || !pageHeight) { setFitFailed(false); if (resume.style.fit !== 1) set({ style: { ...resume.style, fit: 1 } }); return; }
+    if (!limit || !pageHeight) { if (resume.style.fit !== 1) set({ style: { ...resume.style, fit: 1 } }); return; }
     let live = true;
     const timer = window.setTimeout(() => {
       fitToPages(resume, limit, pageHeight).then((r) => {
@@ -73,7 +75,6 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
 
   const html = useMemo(() => renderResume(resume, { preview: true }), [resume]);
 
-  const set = (patch: Partial<Resume>) => onChange({ resume: { ...resume, ...patch } });
   const setProfile = (patch: Partial<Profile>) => set({ profile: { ...resume.profile, ...patch } });
   const setColors = (patch: Partial<Colors>) => set({ style: { ...resume.style, colors: { ...resume.style.colors, ...patch } } });
   const setSections = (sections: Section[]) => set({ sections });
@@ -157,7 +158,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
               <p className="mt-1 text-sm text-muted">
                 {!pageHeight ? t('Bold is a web layout, so it has no pages to fit.')
                   : !limit ? t('Auto keeps your text size. Choose 1 or 2 pages to shrink the text until the PDF fits.')
-                  : fitFailed ? t('Still too long at the smallest size. Shorten some text, or choose 2 pages.')
+                  : fitFailedShown ? t('Still too long at the smallest size. Shorten some text, or choose 2 pages.')
                   : resume.style.fit < 1 ? t('Text shrunk to {n}% so it fits.', { n: Math.round(resume.style.fit * 100) })
                   : t('Fits without shrinking the text.')}
               </p>

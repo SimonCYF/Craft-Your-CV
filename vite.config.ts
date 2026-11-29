@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -30,4 +31,5 @@ export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [react(), tailwindcss(), aiDevProxy(loadEnv(mode, import.meta.dirname, '').ANTHROPIC_API_KEY ?? '')],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
+  test: { environment: 'jsdom', globals: true, setupFiles: ['./src/test/setup.ts'], css: false },
 }));

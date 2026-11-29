@@ -23,7 +23,6 @@ const MON = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s*,?
 const ONE = `(?:${MON}|\\d{1,2}[/.]\\d{4}|\\d{4}[-/]\\d{1,2}|(?:19|20)\\d{2})`;
 const RANGE = new RegExp(`(${ONE})\\s*(?:[-–—]|\\bto\\b|\\buntil\\b)\\s*(present|current|now|ongoing|${ONE})`, 'i');
 const BULLET = /^\s*[•\-*▪●◦–·➢►>✓]\s+/;
-const DEGREE = /\b(bachelor|master|ph\.?d|diploma|b\.?sc|m\.?sc|b\.?eng|mba|b\.?a\b|certificate|degree|spm|stpm|a-?levels?|foundation)\b/i;
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 const wc = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -79,7 +78,10 @@ function timeline(lines: string[]): TimelineItem[] {
   }
   if (cur) { cur.body = cur.loose.join(' '); items.push(cur); }
   else if (pending.length) { const [title = '', org = ''] = pending.slice(-2).reverse().length > 1 ? pending.slice(0, 2) : pending; items.push({ ...fresh(), title, org }); }
-  return items.map(({ loose: _l, ...rest }) => ({ ...rest, body: rest.bullets.length ? '' : rest.body }));
+  return items.map(({ loose, ...rest }) => {
+    void loose; // working field, not part of the output
+    return { ...rest, body: rest.bullets.length ? '' : rest.body };
+  });
 }
 
 function tags(lines: string[]): TagGroup[] {
@@ -112,7 +114,7 @@ function list(lines: string[]): ListItem[] {
 }
 
 export function parseResumeText(text: string): Resume {
-  const all = text.replace(/\r\n?/g, '\n').replace(/ /g, ' ').split('\n').map((l) => l.replace(/\s+$/, ''));
+  const all = text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n').map((l) => l.replace(/\s+$/, ''));
   const firstHead = all.findIndex((l) => headingOf(l));
   const headLines = (firstHead < 0 ? all.slice(0, 8) : all.slice(0, firstHead)).map((l) => l.trim()).filter(Boolean);
 

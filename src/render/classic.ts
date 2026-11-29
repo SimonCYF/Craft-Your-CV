@@ -6,7 +6,7 @@ import { bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, with
 /* Classic: a traditional one-column resume on a white sheet. The safest choice for printing and for screening software. */
 
 function section(s: Section, L: Labels): string {
-  let inner = '';
+  let inner: string;
   if (s.type === 'text') {
     const facts = s.facts.filter((f) => has(f.label) || has(f.value));
     inner = `${has(s.lead) ? `<p class="lead">${esc(s.lead)}</p>` : ''}${has(s.body) ? `<div class="text">${paras(s.body)}</div>` : ''}

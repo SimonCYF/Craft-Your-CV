@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -9,7 +9,6 @@ import {
   Eye,
   FileUp,
   FolderOpen,
-  Info,
   PencilLine,
   RotateCcw,
   Save,
@@ -115,12 +114,14 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate }: 
   }, [source, list, savedId, file, deferredPaste]);
 
   /* The resume under review, with every accepted correction applied. Scores update as lines are accepted. */
-  useEffect(() => {
+  const [seenResume, setSeenResume] = useState(subject?.resume);
+  if (seenResume !== subject?.resume) {
+    setSeenResume(subject?.resume);
     setApplied([]);
     setRejected([]);
     setDrafts({});
     setAiText({});
-  }, [subject?.resume]);
+  }
   const work = useMemo(
     () => (subject ? applied.reduce((r, a) => replaceLine(r, a.from, a.to), subject.resume) : null),
     [subject, applied],

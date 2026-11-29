@@ -56,14 +56,14 @@ export function Sortable({ ids, onMove, children }: { ids: string[]; onMove: (fr
   );
 }
 
-const HandleContext = createContext<{ attributes: object; listeners: object | undefined; setRef: (el: HTMLElement | null) => void } | null>(null);
+const HandleContext = createContext<{ attributes: object; listeners: object | undefined; setActivator: (el: HTMLElement | null) => void } | null>(null);
 
 /** One draggable row. Put a <DragHandle /> somewhere inside it. */
 export function SortableRow({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn(className, isDragging && 'relative z-10 bg-paper shadow-[0_6px_0_-2px_var(--color-ink)]')}>
-      <HandleContext.Provider value={{ attributes, listeners, setRef: setActivatorNodeRef }}>{children}</HandleContext.Provider>
+      <HandleContext.Provider value={{ attributes, listeners, setActivator: setActivatorNodeRef }}>{children}</HandleContext.Provider>
     </div>
   );
 }
@@ -72,8 +72,9 @@ export function DragHandle({ what }: { what: string }) {
   const t = useT();
   const ctx = useContext(HandleContext);
   if (!ctx) return null;
+  const { attributes, listeners, setActivator } = ctx;
   return (
-    <button type="button" ref={ctx.setRef} {...ctx.attributes} {...ctx.listeners} aria-label={t('Drag to move {what}', { what })} title={t('Drag to reorder')}
+    <button type="button" ref={setActivator} {...attributes} {...listeners} aria-label={t('Drag to move {what}', { what })} title={t('Drag to reorder')}
       className="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted hover:bg-tint hover:text-ink active:cursor-grabbing">
       <GripVertical className="size-5" />
     </button>

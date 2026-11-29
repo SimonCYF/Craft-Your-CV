@@ -4,8 +4,8 @@ import type { Colors, Fact, GalleryItem, LevelItem, LinkItem, ListItem, PageLimi
    Unknown fields are dropped and missing ones filled in, so the rest of the app never has to check. */
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
-const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
-const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
+const arr = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export const newId = (): string => (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
@@ -19,12 +19,14 @@ const pageLimit = (v: unknown): PageLimit => (v === 1 || v === 2 ? v : 0);
 const fitFactor = (v: unknown): number => (typeof v === 'number' && v >= MIN_FIT && v <= 1 ? v : 1);
 const scale = (v: unknown): Scale => (SCALES.includes(v as Scale) ? (v as Scale) : 'normal');
 
+const hex = (x: unknown, fallback: string): string => (typeof x === 'string' && HEX.test(x) ? x : fallback);
+
 function colors(v: unknown): Colors {
   const c = obj(v);
   return {
-    main: HEX.test(c.main) ? c.main : DEFAULT_COLORS.main,
-    accent: HEX.test(c.accent) ? c.accent : DEFAULT_COLORS.accent,
-    soft: HEX.test(c.soft) ? c.soft : DEFAULT_COLORS.soft,
+    main: hex(c.main, DEFAULT_COLORS.main),
+    accent: hex(c.accent, DEFAULT_COLORS.accent),
+    soft: hex(c.soft, DEFAULT_COLORS.soft),
   };
 }
 
@@ -62,7 +64,7 @@ function section(v: unknown): Section | null {
 }
 
 /** Files made by the first single-file editor (fixed sections, no version number). */
-function fromV1(d: Record<string, any>): Resume {
+function fromV1(d: Record<string, unknown>): Resume {
   const old: Record<string, Colors> = {
     mint: { main: '#16302b', accent: '#7fe0b0', soft: '#e9f3ec' },
     sky: { main: '#14213d', accent: '#8ecbff', soft: '#e9f0f6' },
@@ -116,7 +118,7 @@ export function normalize(raw: unknown): Resume {
         fullName: str(p.fullName), title: str(p.title), headline: str(p.headline), summary: str(p.summary), location: str(p.location),
         email: str(p.email), phone: str(p.phone), photo: photo(p.photo), links: links(p.links), footerNote: str(p.footerNote), qrUrl: str(p.qrUrl), qrLabel: str(p.qrLabel),
       },
-      style: { template: TEMPLATE_IDS.includes(st.template) ? st.template : 'bold', colors: colors(st.colors), scale: scale(st.scale), lang: LANGS.includes(str(st.lang)) ? str(st.lang) : 'en', pages: pageLimit(st.pages), fit: pageLimit(st.pages) ? fitFactor(st.fit) : 1 },
+      style: { template: (TEMPLATE_IDS as unknown[]).includes(st.template) ? (st.template as TemplateId) : 'bold', colors: colors(st.colors), scale: scale(st.scale), lang: LANGS.includes(str(st.lang)) ? str(st.lang) : 'en', pages: pageLimit(st.pages), fit: pageLimit(st.pages) ? fitFactor(st.fit) : 1 },
       sections: arr(d.sections).map(section).filter((s): s is Section => s !== null),
     };
   }

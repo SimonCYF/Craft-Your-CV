@@ -1,7 +1,7 @@
 import type { Resume } from '@/model/types';
 import { renderResume } from '@/render';
 
-export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'resume';
+export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'resume';
 
 export function downloadResume(resume: Resume, name: string) {
   const url = URL.createObjectURL(new Blob([renderResume(resume)], { type: 'text/html' }));

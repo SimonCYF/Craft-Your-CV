@@ -1,4 +1,4 @@
-import { fill, labelsFor, type Labels } from './labels';
+import { fill, labelsFor } from './labels';
 import type { LevelsSection, Resume, Section, TagsSection } from '@/model/types';
 import css from './sidebar.css?raw';
 import { arrow, bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, withLogo, type RenderOptions } from './shared';
@@ -11,8 +11,8 @@ type Main = Exclude<Section, Side>;
 const chips = (s: TagsSection): string =>
   s.groups.filter((g) => g.items.length).map((g) => `<div class="group">${has(g.name) ? `<h3>${esc(g.name)}</h3>` : ''}<ul class="chips">${g.items.map((t) => `<li class="chip">${esc(t)}</li>`).join('')}</ul></div>`).join('');
 
-function section(s: Main, L: Labels): string {
-  let inner = '';
+function section(s: Main): string {
+  let inner: string;
   if (s.type === 'text') {
     const facts = s.facts.filter((f) => has(f.label) || has(f.value));
     inner = `${has(s.lead) ? `<p class="lead">${esc(s.lead)}</p>` : ''}${has(s.body) ? `<div class="text">${paras(s.body)}</div>` : ''}
@@ -65,7 +65,7 @@ export function renderSidebar(r: Resume, o: RenderOptions = {}): string {
   </aside>
   <main class="main"><div class="main-inner">
     ${intro ? `<div class="intro">${has(p.headline) ? `<p class="headline">${esc(p.headline)}</p>` : ''}${has(p.summary) ? `<p class="summary">${esc(p.summary)}</p>` : ''}</div>` : ''}
-    ${main.map((s) => section(s, L)).join('\n')}
+    ${main.map((s) => section(s)).join('\n')}
     <footer class="foot"><span>© <span data-year></span> ${esc(p.fullName)}</span><span>${esc(p.footerNote)}</span></footer>
   </div></main>
 </div>`;

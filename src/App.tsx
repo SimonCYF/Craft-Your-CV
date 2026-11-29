@@ -24,7 +24,9 @@ function Shell() {
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const loaded = useRef(false);
   const tRef = useRef(t);
-  tRef.current = t;
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   useEffect(() => {
     loadAll().then((l) => {
