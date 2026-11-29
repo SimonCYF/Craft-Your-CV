@@ -12,6 +12,16 @@ import type { LinkItem, Section } from '../model/types';
 export interface Loaded { resume: Resume; /** 'exact' = a file made by this app; 'parsed' = read from text, best effort */ how: 'exact' | 'parsed'; chars: number; /** true when the AI reader sorted the text into sections */ ai?: boolean }
 export class UnreadableError extends Error {}
 
+/** The plain-language (English, to be passed through t()) reason a file or text could not be read. */
+export function readErrorText(err: unknown): string {
+  const why = err instanceof UnreadableError ? err.message : '';
+  return why === 'scanned'
+    ? 'This PDF has no selectable text (it looks like a scan). Export a text PDF, or paste the text instead.'
+    : why === 'empty'
+      ? 'That file has almost no text in it. Try another file or paste the text.'
+      : 'The file could not be opened. Try a PDF, Word (.docx), HTML or text file.';
+}
+
 const ext = (f: File) => f.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? '';
 
 interface PdfItem { x: number; x1: number; y: number; s: string }
@@ -101,7 +111,10 @@ function htmlText(html: string): string {
   return doc.body.textContent ?? '';
 }
 
-export async function loadResumeFile(file: File): Promise<Loaded> {
+/** `ai: false` forces the on-device rule-based reader (nothing is sent anywhere). Default: use the AI reader when it is configured. */
+export interface ReadOptions { ai?: boolean }
+
+export async function loadResumeFile(file: File, opts: ReadOptions = {}): Promise<Loaded> {
   const kind = ext(file);
   if (kind === 'json' || kind === 'html' || kind === 'htm') {
     try { return { resume: await readResumeFile(file), how: 'exact', chars: file.size }; } catch (e) { if (!(e instanceof NotAResumeError) || kind === 'json') throw e; }
@@ -114,7 +127,12 @@ export async function loadResumeFile(file: File): Promise<Loaded> {
     else text = await file.text();
   } catch { throw new UnreadableError('read'); }
   if (text.replace(/\s/g, '').length < 40) throw new UnreadableError(kind === 'pdf' ? 'scanned' : 'empty');
-  const viaAi = await readWithAi(text);
+  return readText(text, opts);
+}
+
+/** Reads plain text (pasted, or pulled out of a file) into a Resume: AI first unless switched off, then the local reader. */
+export async function readText(text: string, opts: ReadOptions = {}): Promise<Loaded> {
+  const viaAi = opts.ai === false ? null : await readWithAi(text);
   return { resume: viaAi ?? parseResumeText(text), how: 'parsed', chars: text.length, ai: !!viaAi };
 }
 

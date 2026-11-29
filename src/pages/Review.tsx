@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { LanguageSelect, useT } from '@/i18n';
-import { loadResumeFile, loadResumeText, UnreadableError, type Loaded } from '@/review/extract';
+import { loadResumeFile, loadResumeText, readErrorText, type Loaded } from '@/review/extract';
 import { scoreResume } from '@/review/score';
 import { matchJob } from '@/review/jobmatch';
 import { proofread } from '@/review/proofread';
@@ -169,16 +169,7 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate }: 
       if (loaded.how === 'parsed' && aiAvailable && !loaded.ai)
         say(t('Check the result carefully.'));
     } catch (err) {
-      const why = err instanceof UnreadableError ? err.message : '';
-      setReadError(
-        t(
-          why === 'scanned'
-            ? 'This PDF has no selectable text (it looks like a scan). Export a text PDF, or paste the text instead.'
-            : why === 'empty'
-              ? 'That file has almost no text in it. Try another file or paste the text.'
-              : 'The file could not be opened. Try a PDF, Word (.docx), HTML or text file.',
-        ),
-      );
+      setReadError(t(readErrorText(err)));
     } finally {
       setBusy(false);
       if (fileInput.current) fileInput.current.value = '';

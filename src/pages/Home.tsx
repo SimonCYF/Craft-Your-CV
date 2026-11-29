@@ -4,7 +4,6 @@ import {
   ClipboardCheck,
   Copy,
   Download,
-  FilePlus2,
   FolderOpen,
   Layers,
   LayoutDashboard,
@@ -16,12 +15,13 @@ import {
   Upload,
 } from 'lucide-react';
 import type { Resume, StoredResume, TemplateId } from '@/model/types';
-import { blankResume, exampleResume } from '@/model/presets';
+import { exampleResume } from '@/model/presets';
 import { NotAResumeError, readResumeFile } from '@/model/normalize';
 import { TEMPLATES } from '@/render';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/ui/dialog';
+import Start from './Start';
 import { TemplateThumb } from '@/components/TemplateThumb';
 import { useToast } from '@/lib/toast';
 import { downloadResume } from '@/lib/files';
@@ -50,7 +50,7 @@ type View = 'overview' | 'templates' | 'mine';
 const STEPS: { name: string; text: string; go: 'templates' | 'review' }[] = [
   {
     name: 'Craft',
-    text: 'Pick a clean, ATS-friendly template and fill in the form.',
+    text: 'Upload your old CV or paste your details, then check each section.',
     go: 'templates',
   },
   {
@@ -72,7 +72,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelToggleRef = useRef<HTMLButtonElement>(null);
   const sb = useSidebar(toggleRef, panelToggleRef);
-  const { t, tag, locale } = useI18n();
+  const { t, tag } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
   /* Deleted resumes stay in storage until the Undo toast has expired */
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -246,7 +246,12 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
     hint: string;
   }[] = [
     { id: 'overview', icon: LayoutDashboard, label: 'Home', hint: 'Start here' },
-    { id: 'templates', icon: LayoutTemplate, label: 'Craft a resume', hint: 'Pick a template' },
+    {
+      id: 'templates',
+      icon: LayoutTemplate,
+      label: 'Craft a resume',
+      hint: 'Upload, paste or start fresh',
+    },
     {
       id: 'mine',
       icon: FolderOpen,
@@ -471,80 +476,32 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
             </>
           )}
 
-          {view === 'templates' && (
-            <section aria-labelledby="templates-h">
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b-[3px] border-ink pb-3">
-                <h1 id="templates-h" className="text-3xl font-bold tracking-tight sm:text-4xl">
-                  {t('Craft a resume')}
-                </h1>
-                <p className="max-w-[60ch] text-[15px] text-muted">
-                  {t(
-                    'Applying for jobs? Choose Classic. Many employers run resumes through screening software (called an ATS) before a person reads them, and Classic is built to be read correctly by it. Bold and Sidebar look more designed, so use them to share with people directly. You can switch template and colours at any time.',
-                  )}
-                </p>
-              </div>
-              <ul className="mt-6 grid gap-10 md:grid-cols-3">
-                {TEMPLATES.map((tp) => (
-                  <li key={tp.id} className="flex flex-col gap-4">
-                    <TemplateThumb resume={examples[tp.id]} />
-                    <div className="flex-1">
-                      <h3 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
-                        {t(tp.name)}
-                      </h3>
-                      <p className="mt-1 text-muted">{t(tp.description)}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="primary"
-                        onClick={() => onCreate(blankResume(tp.id, locale), t('My resume'))}
-                      >
-                        {t('Use {name}', { name: t(tp.name) })}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        onClick={() => onCreate(exampleResume(tp.id, locale), t('My resume'))}
-                      >
-                        <FilePlus2 />
-                        {t('Start with an example')}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {(view === 'templates' || (view === 'mine' && list.length === 0)) && (
+            <Start onCreate={onCreate} />
           )}
 
-          {view === 'mine' && (
+          {view === 'mine' && list.length > 0 && (
             <section aria-labelledby="mine-h">
               <div className="border-b-[3px] border-ink pb-3">
                 <h1 id="mine-h" className="text-3xl font-bold tracking-tight sm:text-4xl">
                   {t('My resumes')}
                 </h1>
               </div>
-              {list.length === 0 ? (
-                <div className="mt-6 max-w-[60ch]">
-                  <p className="text-muted">{t(COPY.emptyList)}</p>
-                  <Button variant="primary" className="mt-4" onClick={() => goto('templates')}>
-                    {t('Craft my resume')}
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  <p className="mt-4 max-w-[70ch] text-[15px] text-muted">
-                    {t(
-                      'Keep one master resume, then use “Tailor” to make a separate version for each role you apply for.',
-                    )}
-                  </p>
-                  <ul>
-                    {roots.map((r) => (
-                      <Fragment key={r.id}>
-                        {row(r)}
-                        {versionsOf(r.id).map((v) => row(v, true))}
-                      </Fragment>
-                    ))}
-                  </ul>
-                </>
-              )}
+              <>
+                <p className="mt-4 max-w-[70ch] text-[15px] text-muted">
+                  {t(
+                    'Keep one master resume, then use “Tailor” to make a separate version for each role you apply for.',
+                  )}
+                </p>
+                <ul>
+                  {roots.map((r) => (
+                    <Fragment key={r.id}>
+                      {row(r)}
+                      {versionsOf(r.id).map((v) => row(v, true))}
+                    </Fragment>
+                  ))}
+                </ul>
+              </>
               <p className="mt-6 max-w-[70ch] text-[15px] text-muted">{t(COPY.savedHere)}</p>
             </section>
           )}

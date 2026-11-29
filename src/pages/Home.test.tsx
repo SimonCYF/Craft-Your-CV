@@ -32,18 +32,27 @@ function setup(items: StoredResume[]) {
 }
 
 describe('Home', () => {
-  it('starts blank by default and offers the example as a second choice', async () => {
+  it('Craft my resume opens the Start screen, which starts blank by default', async () => {
     const { user, onCreate } = setup([]);
     await user.click(screen.getAllByRole('button', { name: 'Craft my resume' })[0]);
     expect(onCreate).not.toHaveBeenCalled();
-    await user.click(await screen.findByRole('button', { name: 'Use Classic' }));
+    expect(await screen.findByRole('heading', { name: 'Upload my old CV' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Paste my details' })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Start from scratch' })[0]);
     expect(onCreate).toHaveBeenCalledTimes(1);
-    const made = (onCreate.mock.calls[0] as unknown[])[0] as { profile: { fullName: string; email: string } };
+    const made = (onCreate.mock.calls[0] as unknown[])[0] as { style: { template: string }; profile: { fullName: string; email: string } };
+    expect(made.style.template).toBe('classic');
     expect(made.profile.fullName).toBe('');
     expect(made.profile.email).toBe('');
-    await user.click(screen.getAllByRole('button', { name: 'Start with an example' })[0]);
+    await user.click(screen.getByRole('button', { name: 'See an example' }));
     const example = (onCreate.mock.calls[1] as unknown[])[0] as { profile: { fullName: string } };
     expect(example.profile.fullName).toBe('Alex Tan');
+  });
+
+  it('shows the Start screen when nothing is saved yet', async () => {
+    const { user } = setup([]);
+    await user.click(screen.getByRole('button', { name: /My resumes/ }));
+    expect(await screen.findByRole('heading', { name: 'Upload my old CV' })).toBeInTheDocument();
   });
 
   it('shows how many resumes are saved', () => {
