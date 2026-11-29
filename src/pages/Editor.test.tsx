@@ -5,13 +5,16 @@ import { describe, expect, it, vi } from 'vitest';
 import Editor from './Editor';
 import { I18nProvider } from '@/i18n';
 import { ToastProvider } from '@/lib/toast';
-import { exampleResume } from '@/model/presets';
+import { blankResume, exampleResume } from '@/model/presets';
+import { downloadResume } from '@/lib/files';
 import type { StoredResume } from '@/model/types';
 
 vi.mock('idb-keyval', () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => {}) }));
+vi.mock('@/lib/files', async (orig) => ({ ...(await orig<typeof import('@/lib/files')>()), downloadResume: vi.fn() }));
 vi.mock('@/lib/fit', () => ({ fitToPages: vi.fn(async () => ({ ok: true, fit: 1 })) }));
 
-const initial = (): StoredResume => ({ id: 'a1', name: 'My CV', updatedAt: 1, resume: exampleResume('classic') });
+let start: () => StoredResume['resume'] = () => exampleResume('classic');
+const initial = (): StoredResume => ({ id: 'a1', name: 'My CV', updatedAt: 1, resume: start() });
 
 /** Holds the resume in state the way App does, and exposes the latest value to the test. */
 function Harness({ onState, saveState = 'saved' }: { onState: (i: StoredResume) => void; saveState?: 'saved' | 'saving' | 'failed' }) {
@@ -117,5 +120,45 @@ describe('Editor', () => {
     expect(localStorage.getItem('cyv.designOpen')).toBe('0');
     await user.click(screen.getByRole('radio', { name: 'Bold' }));
     expect(state().resume.style.template).toBe('bold');
+  });
+
+  describe('example text warning', () => {
+    const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+      await user.click(screen.getByRole('button', { name: /Download/ }));
+      await user.click(screen.getByRole('menuitem', { name }));
+    };
+
+    it('asks first when example text is left, and Download anyway proceeds', async () => {
+      start = () => exampleResume('classic');
+      vi.mocked(downloadResume).mockClear();
+      const { user } = setup();
+      await pick(user, 'Download .html');
+      const dialog = await screen.findByRole('dialog', { name: 'Example text is still in your CV' });
+      expect(within(dialog).getByText(/^This is example text/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/^\+\d+ more$/)).toBeInTheDocument();
+      expect(downloadResume).not.toHaveBeenCalled();
+      await user.click(within(dialog).getByRole('button', { name: 'Download anyway' }));
+      expect(downloadResume).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('Keep editing closes it without downloading', async () => {
+      start = () => exampleResume('classic');
+      vi.mocked(downloadResume).mockClear();
+      const { user } = setup();
+      await pick(user, 'Download .html');
+      await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(downloadResume).not.toHaveBeenCalled();
+    });
+
+    it('does not ask when nothing is left over', async () => {
+      start = () => blankResume('classic');
+      vi.mocked(downloadResume).mockClear();
+      const { user } = setup();
+      await pick(user, 'Download .html');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(downloadResume).toHaveBeenCalledTimes(1);
+    });
   });
 });

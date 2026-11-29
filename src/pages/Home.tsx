@@ -496,16 +496,16 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
                     <div className="flex flex-wrap gap-2">
                       <Button
                         variant="primary"
-                        onClick={() => onCreate(exampleResume(tp.id, locale), t('My resume'))}
+                        onClick={() => onCreate(blankResume(tp.id, locale), t('My resume'))}
                       >
                         {t('Use {name}', { name: t(tp.name) })}
                       </Button>
                       <Button
                         variant="ghost"
-                        onClick={() => onCreate(blankResume(tp.id, locale), t('My resume'))}
+                        onClick={() => onCreate(exampleResume(tp.id, locale), t('My resume'))}
                       >
                         <FilePlus2 />
-                        {t('Start empty')}
+                        {t('Start with an example')}
                       </Button>
                     </div>
                   </li>

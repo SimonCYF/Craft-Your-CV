@@ -12,6 +12,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/
 import { BulletsEditor, DragHandle, EditRow, Field, Group, ImageField, ListEditor, RemoveButton, Sortable, SortableRow, moved } from '@/components/form';
 import { DownloadMenu } from '@/components/DownloadMenu';
 import { nextStep } from '@/lib/nextStep';
+import { findExampleLeftovers, type Leftover } from '@/lib/exampleLeftovers';
 import { Preview, type PreviewHandle } from '@/components/Preview';
 import { useToast } from '@/lib/toast';
 import { fitToPages } from '@/lib/fit';
@@ -107,9 +108,15 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
     requestAnimationFrame(() => document.getElementById('group-' + target)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
   };
   const download = () => { downloadResume(resume, item.name); say(t(COPY.downloadDone)); };
+  /* Example text left in the CV: ask once before PDF or .html, never block */
+  const [leftovers, setLeftovers] = useState<{ items: Leftover[]; go: () => void } | null>(null);
+  const guard = (go: () => void) => {
+    const items = findExampleLeftovers(resume, t);
+    if (items.length) setLeftovers({ items, go }); else go();
+  };
   const formats = [
-    { id: 'pdf', label: t('Save as PDF'), icon: <Printer />, onSelect: () => preview.current?.print() },
-    { id: 'html', label: t('Download .html'), icon: <FileText />, onSelect: download },
+    { id: 'pdf', label: t('Save as PDF'), icon: <Printer />, onSelect: () => guard(() => preview.current?.print()) },
+    { id: 'html', label: t('Download .html'), icon: <FileText />, onSelect: () => guard(download) },
   ];
 
   const p = resume.profile;
@@ -135,6 +142,22 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
           <DownloadMenu formats={formats} />
         </div>
       </header>
+      <Dialog open={!!leftovers} onOpenChange={(o) => { if (!o) setLeftovers(null); }}>
+        {leftovers ? (
+          <DialogContent title={t('Example text is still in your CV')} description={t('These lines came from the example. Replace or delete them before you send your CV.')}>
+            <ul className="grid gap-2 text-[15px]">
+              {leftovers.items.slice(0, 8).map((x, i) => (
+                <li key={i} className="border-l-2 border-ink pl-3"><span className="block text-sm text-muted">{x.where}</span><span className="break-words">{x.text}</span></li>
+              ))}
+            </ul>
+            {leftovers.items.length > 8 ? <p className="mt-2 text-sm text-muted">{t('+{n} more', { n: leftovers.items.length - 8 })}</p> : null}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => { const go = leftovers.go; setLeftovers(null); go(); }}>{t('Download anyway')}</Button>
+              <Button variant="primary" onClick={() => setLeftovers(null)}>{t('Keep editing')}</Button>
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
       {saveState === 'failed' ? (
         <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-2 border-ink bg-accent px-3 py-2 font-semibold text-on-accent sm:px-5">
           <p className="min-w-0 flex-1">{t('Your latest changes are not saved in this browser. Download a copy now so you do not lose your work.')}</p>
@@ -236,12 +259,12 @@ export default function Editor({ item, saveState, onChange, onBack, onReview }: 
 
           <Group anchor="group-details" title={t('Your details')} hint={t('Name, contact, photo, links')} open={open.details} onOpenChange={(v) => setOpen((o) => ({ ...o, details: v }))}>
             <EditRow title={t('Name and contact')} summary={[p.fullName, p.title].filter(Boolean).join(' · ') || t('Not filled in yet')}>
-            <Field label={t('Full name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
+            <Field label={t('Full name')} placeholder={t('Your first and last name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
             <Field label={t('Job title')} hint={t('Short. For example: Graphic Designer.')} value={p.title} onChange={(title) => setProfile({ title })} />
-            <Field label={t('Line under your name')} value={p.headline} onChange={(headline) => setProfile({ headline })} />
-            <Field label={t('One or two sentences about you')} multiline value={p.summary} onChange={(summary) => setProfile({ summary })} />
-            <Field label={t('City, country')} value={p.location} onChange={(location) => setProfile({ location })} />
-            <Field label={t('Email')} type="email" value={p.email} onChange={(email) => setProfile({ email })} />
+            <Field label={t('Line under your name')} placeholder={t('Optional. Replaces the job title under your name.')} value={p.headline} onChange={(headline) => setProfile({ headline })} />
+            <Field label={t('One or two sentences about you')} multiline placeholder={t('Say what you do and who you do it for, in one or two sentences.')} value={p.summary} onChange={(summary) => setProfile({ summary })} />
+            <Field label={t('City, country')} placeholder="Kuala Lumpur, Malaysia" value={p.location} onChange={(location) => setProfile({ location })} />
+            <Field label={t('Email')} placeholder="name@email.com" type="email" value={p.email} onChange={(email) => setProfile({ email })} />
             <Field label={t('Phone (optional)')} type="tel" value={p.phone} onChange={(phone) => setProfile({ phone })} />
             <Field label={t('Small text at the bottom (optional)')} value={p.footerNote} onChange={(footerNote) => setProfile({ footerNote })} />
             </EditRow>
@@ -408,8 +431,8 @@ function SectionForm({ section: s, onChange, pick }: { section: Section; onChang
   if (s.type === 'text') {
     return (<>
       {common}
-      <Field label={t('Headline')} value={s.lead} onChange={(lead) => onChange({ lead })} />
-      <Field label={t('Paragraph')} multiline rows={4} value={s.body} onChange={(body) => onChange({ body })} />
+      <Field label={t('Headline')} placeholder={t('Say what kind of work you do in one line.')} value={s.lead} onChange={(lead) => onChange({ lead })} />
+      <Field label={t('Paragraph')} multiline rows={4} placeholder={t('Then add two or three sentences: the problems you like, the tools you reach for, and what you are looking for next.')} value={s.body} onChange={(body) => onChange({ body })} />
       <p className="text-[15px] font-bold">{t('Quick facts')}</p>
       <ListEditor items={s.facts} onChange={(facts) => onChange({ facts })} noun="fact" label={(f) => f.label} blank={() => ({ label: '', value: '' })}>
         {(f, set) => (<>
@@ -425,20 +448,20 @@ function SectionForm({ section: s, onChange, pick }: { section: Section; onChang
       <ListEditor items={s.items} onChange={(items) => onChange({ items })} noun="entry" label={(i) => [i.title, i.org].filter(Boolean).join(', ')}
         blank={blankEntry}>
         {(i, set) => (<>
-          <Field label={t('Title')} hint={t('Job title or qualification.')} value={i.title} onChange={(title) => set({ title })} />
-          <Field label={t('Organisation')} hint={t('Company, school, club or society.')} value={i.org} onChange={(org) => set({ org })} />
+          <Field label={t('Title')} hint={t('Job title or qualification.')} placeholder={t('Software Engineer')} value={i.title} onChange={(title) => set({ title })} />
+          <Field label={t('Organisation')} hint={t('Company, school, club or society.')} placeholder={t('Company or school name')} value={i.org} onChange={(org) => set({ org })} />
           <ImageField label={t('Organisation icon (optional)')} hint={t('A small logo shown beside the title.')} value={i.logo} onPick={pick(readLogo, (logo) => set({ logo }))} onRemove={() => set({ logo: '' })} />
-          <Field label={t('Dates')} hint={t('For example: Apr 2024 – Present.')} value={i.when} onChange={(when) => set({ when })} />
-          <Field label={t('Place (optional)')} value={i.where} onChange={(where) => set({ where })} />
-          <Field label={t('Short description (optional)')} multiline value={i.body} onChange={(body) => set({ body })} />
-          <BulletsEditor label={t('Bullet points')} hint={t('One short line each. Press Enter for the next one. Drag to reorder.')} items={i.bullets} onChange={(bullets) => set({ bullets })} />
+          <Field label={t('Dates')} hint={t('For example: Apr 2024 – Present.')} placeholder="2023 – Present" value={i.when} onChange={(when) => set({ when })} />
+          <Field label={t('Place (optional)')} placeholder="Kuala Lumpur" value={i.where} onChange={(where) => set({ where })} />
+          <Field label={t('Short description (optional)')} multiline placeholder={t('Result or one notable thing (optional).')} value={i.body} onChange={(body) => set({ body })} />
+          <BulletsEditor label={t('Bullet points')} hint={t('One short line each. Press Enter for the next one. Drag to reorder.')} placeholder={t('Start each bullet with what you did.')} items={i.bullets} onChange={(bullets) => set({ bullets })} />
           <p className="text-[15px] font-bold">{t('Projects (optional)')}</p>
           <ListEditor items={i.points} onChange={(points) => set({ points })} noun="project" label={(pt) => pt.title} blank={() => ({ title: '', desc: '', stack: '', bullets: [] as string[] })}>
             {(pt, setPt) => (<>
-              <Field label={t('Title')} value={pt.title} onChange={(title) => setPt({ title })} />
-              <Field label={t('What it was, your part, the result')} multiline rows={4} hint={t('One to three sentences. Numbers help: team size, users, time saved.')} value={pt.desc} onChange={(desc) => setPt({ desc })} />
-              <BulletsEditor label={t('Bullet points (optional)')} items={pt.bullets} onChange={(bullets) => setPt({ bullets })} />
-              <Field label={t('Tools used (optional)')} hint={t('For example: Java · Quarkus · PostgreSQL')} value={pt.stack} onChange={(stack) => setPt({ stack })} />
+              <Field label={t('Title')} placeholder={t('Customer portal')} value={pt.title} onChange={(title) => setPt({ title })} />
+              <Field label={t('What it was, your part, the result')} multiline rows={4} hint={t('One to three sentences. Numbers help: team size, users, time saved.')} placeholder={t('What it was, your part in it, and the result.')} value={pt.desc} onChange={(desc) => setPt({ desc })} />
+              <BulletsEditor label={t('Bullet points (optional)')} placeholder={t('Start each bullet with what you did.')} items={pt.bullets} onChange={(bullets) => setPt({ bullets })} />
+              <Field label={t('Tools used (optional)')} hint={t('For example: Java · Quarkus · PostgreSQL')} placeholder="Java · React · PostgreSQL" value={pt.stack} onChange={(stack) => setPt({ stack })} />
             </>)}
           </ListEditor>
         </>)}
@@ -450,7 +473,7 @@ function SectionForm({ section: s, onChange, pick }: { section: Section; onChang
       {common}
       <ListEditor items={s.groups} onChange={(groups) => onChange({ groups })} noun="group" label={(g) => g.name} blank={() => ({ name: '', items: [] as string[] })}>
         {(g, set) => (<>
-          <Field label={t('Group name')} value={g.name} onChange={(name) => set({ name })} />
+          <Field label={t('Group name')} placeholder={t('Back end')} value={g.name} onChange={(name) => set({ name })} />
           <TagsField value={g.items} onChange={(items) => set({ items })} />
         </>)}
       </ListEditor>
@@ -493,8 +516,8 @@ function SectionForm({ section: s, onChange, pick }: { section: Section; onChang
     {common}
     <ListEditor items={s.items} onChange={(items) => onChange({ items })} noun="item" label={(i) => i.name} blank={() => ({ name: '', url: '', meta: '', desc: '' })}>
       {(i, set) => (<>
-        <Field label={t('Name')} value={i.name} onChange={(name) => set({ name })} />
-        <Field label={t('Link (optional)')} type="url" value={i.url} onChange={(url) => set({ url })} />
+        <Field label={t('Name')} placeholder={t('Name of the certificate, award or project')} value={i.name} onChange={(name) => set({ name })} />
+        <Field label={t('Link (optional)')} placeholder="https://" type="url" value={i.url} onChange={(url) => set({ url })} />
         <Field label={t('Small note (optional)')} hint={t("Shown on the right. For example: a year, an expiry date, or a person's role.")} value={i.meta} onChange={(meta) => set({ meta })} />
         <Field label={t('Description (optional)')} hint={t('For a reference: how you know them and how to reach them.')} multiline value={i.desc} onChange={(desc) => set({ desc })} />
       </>)}
@@ -507,7 +530,7 @@ function TagsField({ value, onChange }: { value: string[]; onChange: (items: str
   const t = useT();
   const [text, setText] = useState(value.join(', '));
   return (
-    <Field label={t('Items')} multiline hint={t('Separate each one with a comma.')} value={text}
+    <Field label={t('Items')} multiline hint={t('Separate each one with a comma.')} placeholder="Java, Spring Boot, Node.js" value={text}
       onChange={(v) => { setText(v); onChange(v.split(',').map((x) => x.trim()).filter(Boolean)); }} />
   );
 }

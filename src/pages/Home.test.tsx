@@ -32,6 +32,20 @@ function setup(items: StoredResume[]) {
 }
 
 describe('Home', () => {
+  it('starts blank by default and offers the example as a second choice', async () => {
+    const { user, onCreate } = setup([]);
+    await user.click(screen.getAllByRole('button', { name: 'Craft my resume' })[0]);
+    expect(onCreate).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Use Classic' }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    const made = (onCreate.mock.calls[0] as unknown[])[0] as { profile: { fullName: string; email: string } };
+    expect(made.profile.fullName).toBe('');
+    expect(made.profile.email).toBe('');
+    await user.click(screen.getAllByRole('button', { name: 'Start with an example' })[0]);
+    const example = (onCreate.mock.calls[1] as unknown[])[0] as { profile: { fullName: string } };
+    expect(example.profile.fullName).toBe('Alex Tan');
+  });
+
   it('shows how many resumes are saved', () => {
     setup(list);
     expect(screen.getByText('2 saved')).toBeInTheDocument();

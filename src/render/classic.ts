@@ -1,7 +1,7 @@
 import { fill, labelsFor, type Labels } from './labels';
 import type { Resume, Section } from '@/model/types';
 import css from './classic.css?raw';
-import { bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, withLogo, type RenderOptions } from './shared';
+import { bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, sectionHasContent, withLogo, type RenderOptions } from './shared';
 
 /* Classic: a traditional one-column resume on a white sheet. The safest choice for printing and for screening software. */
 
@@ -55,7 +55,7 @@ export function renderClassic(r: Resume, o: RenderOptions = {}): string {
     </div>
     ${has(p.photo) || qr(r) ? `<div class="top-side">${has(p.photo) ? `<img class="photo" src="${esc(p.photo)}" alt="${esc(fill(L.portraitOf, { name: p.fullName }))}" width="800" height="1000">` : ''}${qr(r)}</div>` : ''}
   </header>
-  ${r.sections.filter((s) => has(s.title)).map((s) => section(s, L)).join('\n')}
+  ${r.sections.filter((s) => has(s.title) && sectionHasContent(s)).map((s) => section(s, L)).join('\n')}
   <footer class="foot"><span>© <span data-year></span> ${esc(p.fullName)}</span><span>${esc(p.footerNote)}</span></footer>
 </main>
 <button class="print-btn" type="button" data-action="print">${esc(L.savePdf)}</button>`;

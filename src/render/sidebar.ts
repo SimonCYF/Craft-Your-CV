@@ -1,7 +1,7 @@
 import { fill, labelsFor } from './labels';
 import type { LevelsSection, Resume, Section, TagsSection } from '@/model/types';
 import css from './sidebar.css?raw';
-import { arrow, bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, withLogo, type RenderOptions } from './shared';
+import { arrow, bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, sectionHasContent, withLogo, type RenderOptions } from './shared';
 
 type Side = TagsSection | LevelsSection;
 type Main = Exclude<Section, Side>;
@@ -43,7 +43,7 @@ export function renderSidebar(r: Resume, o: RenderOptions = {}): string {
   const L = labelsFor(r.style.lang);
   const p = r.profile;
   const links = p.links.filter((l) => has(l.label) && safeUrl(l.url));
-  const sections = r.sections.filter((s) => has(s.title));
+  const sections = r.sections.filter((s) => has(s.title) && sectionHasContent(s));
   const side = sections.filter((s): s is Side => s.type === 'tags' || s.type === 'levels');
   const main = sections.filter((s): s is Main => s.type !== 'tags' && s.type !== 'levels');
   const contact = [

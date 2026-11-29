@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator';
 import type { Labels } from './labels';
-import type { Colors, GalleryItem, LevelItem, Resume, Scale } from '@/model/types';
+import type { Colors, GalleryItem, LevelItem, Resume, Scale, Section } from '@/model/types';
 import runtime from './runtime.js?raw';
 import common from './common.css?raw';
 import { fill, labelsFor } from './labels';
@@ -30,6 +30,18 @@ export const paras = (s: string, cls = ''): string =>
 
 /* ---------- Pieces shared by every template ---------- */
 export const SCALE_VALUE: Record<Scale, number> = { small: 0.9, normal: 1, large: 1.1, xlarge: 1.2 };
+
+/** True when a section has something to show. Sections with only a title (a blank resume) are left out, with their headings. Mirrors what each template keeps. */
+export function sectionHasContent(s: Section): boolean {
+  switch (s.type) {
+    case 'text': return has(s.lead) || has(s.body) || s.facts.some((f) => has(f.label) || has(f.value));
+    case 'timeline': return s.items.some((i) => has(i.title) || has(i.org));
+    case 'tags': return s.groups.some((g) => g.items.length > 0);
+    case 'levels': return s.items.some((i) => has(i.name));
+    case 'gallery': return s.items.some((i) => has(i.image));
+    default: return s.items.some((i) => has(i.name));
+  }
+}
 
 /** One-line points. Empty lines are skipped. */
 export function bullets(items: string[]): string {

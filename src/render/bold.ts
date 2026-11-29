@@ -1,7 +1,7 @@
 import { fill, labelsFor, type Labels } from './labels';
 import type { Resume, Section } from '@/model/types';
 import css from './bold.css?raw';
-import { arrow, bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, withLogo, type RenderOptions } from './shared';
+import { arrow, bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, sectionHasContent, withLogo, type RenderOptions } from './shared';
 
 /* Bold: dark full-width name area, sticky section headings, timeline. The original design. */
 
@@ -63,7 +63,7 @@ export function renderBold(r: Resume, o: RenderOptions = {}): string {
   const line1 = words.length > 1 ? words[0] : p.fullName;
   const line2 = words.length > 1 ? words.slice(1).join(' ') : '';
   const links = p.links.filter((l) => has(l.label) && safeUrl(l.url));
-  const sections = r.sections.filter((s) => has(s.title));
+  const sections = r.sections.filter((s) => has(s.title) && sectionHasContent(s));
   const nav = sections.map((s) => `<a href="#s-${s.id}">${esc(s.title)}</a>`).join('');
   const firstText = sections.findIndex((x) => x.type === 'text');
 
