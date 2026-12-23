@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Translate } from '@/i18n';
-import { bandClass, Chip, Block } from './shared';
+import { bandLabel, Chip, Block, ScoreRing } from './shared';
 import type { MatchReport } from '@/review/types';
 
 export function MatchTab({
@@ -17,8 +17,8 @@ export function MatchTab({
 }) {
   if (!match) {
     return (
-      <div className="rounded-sm border-2 border-dashed border-ink bg-paper p-8">
-        <h2 className="text-2xl font-bold tracking-tight">{t('Compare with a job advert')}</h2>
+      <div className="card border-dashed border-field p-6 sm:p-8">
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{t('Compare with a job advert')}</h2>
         <p className="mt-2 max-w-[58ch] text-muted">
           {hasAd
             ? t('That advert is too short to analyse. Paste the full text.')
@@ -38,40 +38,18 @@ export function MatchTab({
   };
   return (
     <div className="grid gap-4">
-      {match.evidence.length > 0 && (
-        <Block title={t('Evidence for this role')} hint={t('Start with these skills and keywords from the advert.')}>
-          <ul className="grid gap-3">
-            {match.evidence.map((item) => (
-              <li key={item.term} className="border-l-2 border-rule pl-3">
-                <p className="font-bold">{item.term} <span className="text-sm font-normal text-muted">· {t(item.required ? 'Required' : 'Preferred')}</span></p>
-                <p className="text-sm text-muted">{t(statusText[item.status])}</p>
-                {item.text && <blockquote className="mt-1 text-[15px]">{item.text}</blockquote>}
-                {item.where && <p className="text-sm text-muted">{item.where}</p>}
-                {onEdit && item.sectionId && <button type="button" className="min-h-11 text-[15px] font-semibold underline underline-offset-2" onClick={() => onEdit(item.sectionId, item.index)}>{t('Edit this entry')}</button>}
-              </li>
-            ))}
-          </ul>
-          {onEdit && match.evidence.some((item) => !item.sectionId) && (
-            <button type="button" className="min-h-11 text-[15px] font-semibold underline underline-offset-2" onClick={() => onEdit()}>{t('Edit resume')}</button>
-          )}
-        </Block>
-      )}
-      <div className="rounded-sm border-2 border-ink bg-paper p-5">
-        <div className="flex flex-wrap items-center gap-5">
-          <p
-            className={cn(
-              'grid size-24 shrink-0 place-items-center rounded-sm border-2 border-ink text-3xl font-extrabold',
-              bandClass(match.percent),
-            )}
-          >
-            {match.percent}%
-          </p>
-          <div className="min-w-56 flex-1">
-            <h2 className="text-2xl font-bold tracking-tight">
+      <div className="card p-4 sm:p-5">
+        <div className="flex items-center gap-4 sm:gap-5">
+          <ScoreRing value={match.percent}>{match.percent}%</ScoreRing>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl font-bold tracking-tight wrap-anywhere sm:text-2xl">
               {match.title
                 ? t('Match for “{title}”', { title: match.title })
                 : t('Match with this job')}
             </h2>
+            <span className="mt-1 inline-block rounded-full border border-field px-2.5 text-sm font-semibold">
+              {t(bandLabel(match.percent))}
+            </span>
             <p className="mt-1 text-muted">
               {t(
                 '{a}% of the required skills and keywords are on your resume. {n} terms already match.',
@@ -82,7 +60,7 @@ export function MatchTab({
         </div>
         {match.matched.length > 0 && (
           <details className="mt-3">
-            <summary className="cursor-pointer text-[15px] font-bold">
+            <summary className="cursor-pointer py-3 text-[15px] font-bold">
               {t('Already matching')} ({match.matched.length})
             </summary>
             <ul className="mt-2 flex flex-wrap gap-2">
@@ -93,6 +71,24 @@ export function MatchTab({
           </details>
         )}
       </div>
+      {match.evidence.length > 0 && (
+        <Block title={t('Evidence for this role')} hint={t('Start with these skills and keywords from the advert.')}>
+          <ul className="grid gap-3">
+            {match.evidence.map((item) => (
+              <li key={item.term} className="border-l-2 border-rule pl-3">
+                <p className="font-bold">{item.term} <span className="text-sm font-normal text-muted">· {t(item.required ? 'Required' : 'Preferred')}</span></p>
+                <p className="text-sm text-muted">{t(statusText[item.status])}</p>
+                {item.text && <blockquote className="mt-1 rounded-md bg-tint px-3 py-2 text-[15px]">{item.text}</blockquote>}
+                {item.where && <p className="text-sm text-muted">{item.where}</p>}
+                {onEdit && item.sectionId && <button type="button" className="min-h-11 text-[15px] font-semibold underline underline-offset-2" onClick={() => onEdit(item.sectionId, item.index)}>{t('Edit this entry')}</button>}
+              </li>
+            ))}
+          </ul>
+          {onEdit && match.evidence.some((item) => !item.sectionId) && (
+            <button type="button" className="min-h-11 text-[15px] font-semibold underline underline-offset-2" onClick={() => onEdit()}>{t('Edit resume')}</button>
+          )}
+        </Block>
+      )}
 
       <Block
         title={t('Recommended changes for this job')}
@@ -105,8 +101,8 @@ export function MatchTab({
         </ol>
       </Block>
 
-      <details className="rounded-sm border-2 border-ink bg-paper p-5">
-        <summary className="cursor-pointer text-xl font-semibold">
+      <details className="card px-4 py-2 sm:px-5">
+        <summary className="cursor-pointer py-2 text-lg font-semibold">
           {t('How this match score is calculated')}
         </summary>
         <ol className="mt-3 grid list-decimal gap-1.5 pl-5 text-[15px]">
@@ -180,10 +176,10 @@ export function MatchTab({
         {match.highlight.length ? (
           <ul className="grid gap-3">
             {match.highlight.map((h, i) => (
-              <li key={i} className="rounded-sm bg-sand px-3 py-2 text-[15px]">
+              <li key={i} className="rounded-md bg-tint px-3 py-2 text-[15px]">
                 <p>“{h.text}”</p>
                 <p className="text-sm text-muted">{h.where}</p>
-                <ul className="mt-1 flex flex-wrap gap-1.5">
+                <ul className="mt-1 flex flex-wrap gap-1.5 [&>li]:bg-paper">
                   {h.terms.map((x) => (
                     <Chip key={x}>{x}</Chip>
                   ))}
@@ -232,7 +228,7 @@ export function MatchTab({
                 <TriangleAlert
                   className={cn(
                     'mt-0.5 size-4 shrink-0',
-                    g.severity === 'warn' ? 'text-red-700' : 'text-muted',
+                    g.severity === 'warn' ? 'text-bad' : 'text-muted',
                   )}
                   aria-hidden
                 />

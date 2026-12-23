@@ -1,8 +1,9 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, PencilLine, Save, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, PencilLine, Save, Undo2, X } from 'lucide-react';
 import type { Resume, StoredResume } from '@/model/types';
 import { Tabs } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/input';
 import { useToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { LanguageSelect, useT } from '@/i18n';
@@ -16,7 +17,7 @@ import { recruiterScan } from '@/review/recruiter';
 import { aiAvailable, aiRewrite } from '@/review/ai';
 import { slug } from '@/lib/files';
 import { type Suggestion } from '@/review/types';
-import { STEPS_R, type JumpTo, type Source, type Step, type Tab } from './review/shared';
+import { STEPS_R, StepNav, type JumpTo, type Source, type Step, type Tab } from './review/shared';
 import { ScoreTab } from './review/ScoreTab';
 import { FixTab } from './review/FixTab';
 import { ScanTab } from './review/ScanTab';
@@ -192,8 +193,13 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
         ? 'fallback'
         : 'rules';
 
+  const go = (n: Step) => {
+    setStep(n);
+    window.scrollTo(0, 0);
+  };
+
   const jump = (to: JumpTo) => {
-    if (to === 'match') setStep(3);
+    if (to === 'match') go(3);
     else setTab(to);
   };
 
@@ -204,30 +210,30 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
   };
 
   return (
-    <div className="min-h-screen bg-tint">
-      <header className="on-ink flex flex-wrap items-center gap-3 bg-ink px-3 py-2 text-paper sm:px-5">
+    <div className="flex min-h-dvh flex-col bg-tint">
+      <header className="on-ink flex items-center gap-2 bg-ink px-3 py-2 text-paper sm:gap-3 sm:px-5">
         <Button
           variant="ghost"
           size="sm"
-          className="text-paper hover:bg-ink-hover"
+          className="text-paper hover:bg-ink-hover max-sm:w-11 max-sm:px-0"
           onClick={onBack}
         >
           <ArrowLeft />
-          {t('Home')}
+          <span className="max-sm:sr-only">{t('Home')}</span>
         </Button>
-        <h1 className="flex-1 text-lg font-semibold">
+        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
           <span className="text-accent">CV</span> {t('Review a resume')}
         </h1>
-        <LanguageSelect className="min-h-10 pointer-coarse:min-h-11 rounded-sm border border-ink-hover bg-ink-hover px-2 text-sm font-semibold text-paper" />
+        <LanguageSelect compact className="min-h-10 pointer-coarse:min-h-11 rounded-md border border-ink-hover bg-ink-hover px-2 text-sm font-semibold text-paper" />
       </header>
 
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-        <nav aria-label={t('Breadcrumb')} className="mb-4 text-[15px]">
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pt-4 sm:px-6 lg:py-6">
+        <nav aria-label={t('Breadcrumb')} className="mb-4 hidden text-[15px] lg:block">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
               <button
                 type="button"
-                className="font-semibold underline-offset-2 hover:underline"
+                className="font-semibold underline-offset-2 hover:underline pointer-coarse:min-h-11"
                 onClick={onBack}
               >
                 {t('Home')}
@@ -242,42 +248,35 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
           </ol>
         </nav>
 
-        <ol className="grid gap-2 sm:grid-cols-4" aria-label={t('Steps')}>
+        <ol className="grid grid-cols-4" aria-label={t('Steps')}>
           {STEPS_R.map((st, i) => {
             const n = (i + 1) as Step;
             const locked = n > 1 && !subject;
             const on = step === n;
+            const done = n < step;
             return (
-              <li key={n}>
+              <li key={n} className="relative min-w-0">
+                {i > 0 && <span aria-hidden className="absolute top-5 right-1/2 h-px w-full bg-field" />}
                 <button
                   type="button"
                   disabled={locked}
                   aria-current={on ? 'step' : undefined}
-                  onClick={() => setStep(n)}
-                  className={cn(
-                    'flex min-h-14 w-full items-center gap-3 rounded-sm border-2 px-3 text-left',
-                    on ? 'border-ink bg-ink text-paper' : 'border-ink bg-paper hover:bg-tint',
-                    locked && 'cursor-not-allowed border-rule text-muted hover:bg-paper',
-                  )}
+                  onClick={() => go(n)}
+                  className="relative z-1 flex h-full w-full flex-col items-center gap-1 rounded-md px-0.5 py-1 text-center enabled:hover:bg-rule/40 disabled:cursor-not-allowed disabled:text-muted"
                 >
                   <span
                     className={cn(
-                      'grid size-8 shrink-0 place-items-center rounded-sm font-bold',
-                      on ? 'bg-accent text-on-accent' : 'bg-tint',
+                      'relative grid size-8 shrink-0 place-items-center rounded-full font-bold',
+                      on ? 'bg-accent text-on-accent' : done ? 'bg-ink text-paper' : 'border border-field bg-tint',
                     )}
                   >
-                    {n}
+                    {done ? <Check className="size-4" aria-hidden /> : n}
                   </span>
-                  <span className="min-w-0">
-                    <span className="block font-bold">{t(st.name)}</span>
-                    <span
-                      className={cn(
-                        'hidden truncate text-sm sm:block',
-                        on ? 'text-on-ink-muted' : 'text-muted',
-                      )}
-                    >
-                      {t(st.hint)}
+                  <span className="max-w-full min-w-0">
+                    <span className={cn('line-clamp-2 text-xs leading-tight wrap-anywhere sm:text-sm', on ? 'font-bold' : 'font-semibold')}>
+                      {t(st.name)}
                     </span>
+                    <span className="hidden text-xs text-muted sm:block">{t(st.hint)}</span>
                   </span>
                 </button>
               </li>
@@ -286,8 +285,8 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
         </ol>
 
         {applied.length > 0 && subject && score && step > 1 && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-sm border-2 border-ink bg-accent p-3 text-[15px] font-semibold">
-            <p className="min-w-60 flex-1">
+          <div className="card mt-4 flex flex-col gap-3 border-l-4 border-l-accent p-3 text-[15px] font-semibold sm:flex-row sm:items-center">
+            <p className="min-w-0 flex-1">
               {t('{n} correction(s) applied', { n: applied.length })}
               {before !== null && (
                 <>
@@ -296,18 +295,20 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
                 </>
               )}
             </p>
-            <Button size="sm" onClick={() => setApplied((a) => a.slice(0, -1))}>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button size="sm" className="whitespace-normal py-1" onClick={() => setApplied((a) => a.slice(0, -1))}>
               <Undo2 />
               {t('Undo last')}
             </Button>
-            <Button size="sm" variant="primary" onClick={saveChanges}>
+            <Button size="sm" variant="primary" className="whitespace-normal py-1" onClick={saveChanges}>
               <Save />
               {subject.from === 'saved' ? t('Save to my resume') : t('Save as a new resume')}
             </Button>
+            </div>
           </div>
         )}
 
-        <main className="mt-5">
+        <main className="mt-5 flex flex-1 flex-col">
           {step === 1 && (
             <UploadStep
               t={t}
@@ -328,14 +329,14 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
               pasted={pasted}
               onPasted={setPasted}
               canContinue={!!subject}
-              onContinue={() => setStep(2)}
+              onContinue={() => go(2)}
             />
           )}
 
           {step > 1 && subject && score && work && (
             <>
               {subject.how === 'parsed' && (
-                <div className="mb-4 flex flex-wrap items-center gap-3 rounded-sm border-2 border-ink bg-sand p-3 text-[15px]">
+                <div className="card mb-4 flex flex-wrap items-center gap-3 bg-sand p-3 text-[15px]">
                   <div className="min-w-60 flex-1">
                     <p>
                       {t(
@@ -418,29 +419,24 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
                     {tab === 'scan' && scan && <ScanTab t={t} scan={scan} />}
                     {tab === 'proof' && <ProofTab t={t} issues={issues} counts={counts} />}
                   </div>
-                  <div className="mt-6 flex flex-wrap justify-between gap-2">
-                    <Button onClick={() => setStep(1)}>
-                      <ArrowLeft />
-                      {t('Change resume')}
-                    </Button>
-                    <Button variant="primary" onClick={() => setStep(3)}>
-                      {t('Next: match to a job')}
-                      <ChevronRight />
-                    </Button>
-                  </div>
+                  <div className="h-6" />
+                  <StepNav
+                    back={{ label: t('Change resume'), onClick: () => go(1) }}
+                    next={{ label: t('Next: match to a job'), onClick: () => go(3) }}
+                  />
                 </>
               )}
 
               {step === 3 && (
-                <div className="grid gap-4">
-                  <details open={!initialResume?.jobAdvert} className="rounded-sm border-2 border-ink bg-paper p-5">
-                    <summary className="cursor-pointer text-lg font-semibold">
+                <div className="flex flex-1 flex-col gap-4">
+                  <details open={!initialResume?.jobAdvert} className="card px-4 py-2 sm:px-5">
+                    <summary className="cursor-pointer py-2 text-lg font-semibold">
                       {t(ad.trim() ? 'Job advert' : 'Paste the job advert')}
                     </summary>
                     <label htmlFor="ad-box" className="mt-1 block text-[15px] text-muted">
                       {t('Paste the whole advert to see how well your resume fits it.')}
                     </label>
-                    <textarea
+                    <Textarea
                       id="ad-box"
                       value={ad}
                       onChange={(e) => setAd(e.target.value)}
@@ -448,10 +444,10 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
                       maxLength={20000}
                       rows={8}
                       placeholder={t('Job title, requirements, responsibilities…')}
-                      className="mt-2 w-full rounded-sm border-2 border-ink bg-paper p-2 text-[15px]"
+                      className="mt-2 text-[15px]"
                     />
                     {ad && (
-                      <Button size="sm" variant="ghost" className="mt-1" onClick={() => { setAd(''); saveAdvert(''); }}>
+                      <Button size="sm" variant="ghost" className="my-1" onClick={() => { setAd(''); saveAdvert(''); }}>
                         <X />
                         {t('Clear')}
                       </Button>
@@ -459,21 +455,15 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
                   </details>
                   <MatchTab t={t} match={match} hasAd={ad.trim().length > 0}
                     onEdit={subject.from === 'saved' && !applied.length && onEdit ? (sectionId, index) => onEdit(savedId, sectionId, index) : undefined} />
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <Button onClick={() => setStep(2)}>
-                      <ArrowLeft />
-                      {t('Back to review')}
-                    </Button>
-                    <Button variant="primary" onClick={() => setStep(4)}>
-                      {t('Next: cover letter')}
-                      <ChevronRight />
-                    </Button>
-                  </div>
+                  <StepNav
+                    back={{ label: t('Back to review'), onClick: () => go(2) }}
+                    next={{ label: t('Next: cover letter'), onClick: () => go(4) }}
+                  />
                 </div>
               )}
 
               {step === 4 && letter && (
-                <div className="grid gap-4">
+                <div className="flex flex-1 flex-col gap-4">
                   <LetterTab
                     t={t}
                     letter={letter}
@@ -488,12 +478,7 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
                     fileName={slug(work.profile.fullName || 'cover') + '-cover-letter.txt'}
                     say={say}
                   />
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <Button onClick={() => setStep(3)}>
-                      <ArrowLeft />
-                      {t('Back to job match')}
-                    </Button>
-                  </div>
+                  <StepNav back={{ label: t('Back to job match'), onClick: () => go(3) }} />
                 </div>
               )}
             </>

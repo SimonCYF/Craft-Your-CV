@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Globe } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import ms from './locales/ms';
 import zh from './locales/zh';
 import ta from './locales/ta';
@@ -72,13 +74,20 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
-/** A drop-down to pick the language of the app. */
-export function LanguageSelect({ className }: { className?: string }) {
+/** A drop-down to pick the language of the app. `compact` shrinks it to a globe button on phones. */
+export function LanguageSelect({ className, compact }: { className?: string; compact?: boolean }) {
   const { locale, setLocale, t } = useI18n();
-  return (
+  const select = (
     <select aria-label={t('Language')} value={locale} onChange={(e) => setLocale(e.target.value as LocaleId)}
-      className={className ?? 'min-h-10 rounded-sm border border-muted bg-paper px-2 text-[15px] font-semibold text-ink'}>
+      className={cn(className, compact && 'max-sm:absolute max-sm:inset-0 max-sm:opacity-0')}>
       {LOCALES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
     </select>
+  );
+  if (!compact) return select;
+  return (
+    <span className="relative grid shrink-0 place-items-center rounded-md outline-accent max-sm:size-11 max-sm:has-[:focus-visible]:outline-3">
+      <Globe className="size-5 sm:hidden" aria-hidden />
+      {select}
+    </span>
   );
 }

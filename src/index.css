@@ -5,12 +5,15 @@
   --color-ink: #262626;
   --color-ink-hover: #3a3a3a;
   --color-paper: #ffffff;
-  --color-tint: #f2f2ef;
+  --color-tint: #f6f6f3;
   --color-sand: #f5f5dc;
   --color-accent: #f2d11a;
   --color-accent-hover: #f7dd4c;
   --color-muted: #4d4d4d;
-  --color-rule: #d6d6d1;
+  --color-rule: #e2e2dc;
+  --color-field: #85857f; /* input outlines: 3:1 on paper */
+  --color-good: #047857;
+  --color-bad: #b91c1c;
   --color-on-ink-muted: #cfcfcf;
   --color-on-accent: #262626;
   --color-sheet: #ffffff;
@@ -19,9 +22,12 @@
   --color-scrim: #262626;
   --color-shadow: #000000;
   --font-sans: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --radius-sm: 4px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / .05);
+  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / .28);
 }
 
 /* Dark palette: same tokens, new values. Light unless the person picks Dark (data-theme="dark" on <html>); the system setting is ignored.
@@ -35,7 +41,10 @@
   --color-tint: #121212;
   --color-sand: #2e2c1a;
   --color-muted: #b0b0b0;
-  --color-rule: #484848;
+  --color-rule: #383838;
+  --color-field: #7d7d7d;
+  --color-good: #34d399;
+  --color-bad: #f87171;
   --color-scrim: #000000;
   --color-edge: #8a8a8a;
 }
@@ -50,7 +59,7 @@
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; font-family: var(--font-sans); color: var(--color-ink); background: var(--color-tint); font-size: 16px; line-height: 1.5; }
-  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 4px; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
   .on-ink :focus-visible { outline-color: var(--color-accent); }
   /* Anything on a yellow surface keeps dark text in both themes */
   .bg-accent { color: var(--color-on-accent); }
@@ -58,8 +67,24 @@
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 }
 
+/* The one surface everything sits on: hairline, soft corners. Add padding (and bg-*) beside it. */
+@utility card {
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+/* Bars fixed to the bottom of a phone screen: clear the home indicator */
+@utility pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+@utility no-scrollbar { scrollbar-width: none; }
+
+/* iOS zooms the page when a focused control is smaller than 16px. Outside a layer on purpose, so it beats text-sm etc. */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
+
 /* Browser surfaces themed from the palette */
 ::selection { background: var(--color-accent); color: var(--color-on-accent); }
+/* Keyboard focus never lands behind the bottom bar */
+@media (width < 64rem) { html { scroll-padding-bottom: 6rem; } }
 html { scrollbar-color: var(--color-muted) transparent; scrollbar-width: thin; }
 input, textarea, select { caret-color: var(--color-ink); }
 table, .tabular { font-variant-numeric: tabular-nums; }
@@ -68,3 +93,10 @@ h1, h2, h3 { text-wrap: balance; }
 /* The one authored moment: the hero preview settles in on load. */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Dialogs: a sheet from the bottom on phones, a soft fade on larger screens. */
+@keyframes sheet { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+.fade { animation: fade 180ms ease-out; }
+.sheet { animation: fade 180ms ease-out; }
+@media (width < 40rem) { .sheet { animation: sheet 280ms cubic-bezier(0.16, 1, 0.3, 1); } }

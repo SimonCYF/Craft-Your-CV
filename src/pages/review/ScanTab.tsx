@@ -12,8 +12,8 @@ const LEVEL: Record<string, { label: string; cls: string }> = {
 
 export function ScanTab({ t, scan }: { t: Translate; scan: ScanReport }) {
   const list = (title: string, xs: string[], empty: string) => (
-    <section className="rounded-sm border-2 border-ink bg-paper p-5">
-      <h3 className="text-xl font-semibold">{title}</h3>
+    <section className="card p-4 sm:p-5">
+      <h3 className="text-lg font-semibold">{title}</h3>
       {xs.length ? (
         <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-[15px]">
           {xs.map((x, i) => (
@@ -27,16 +27,16 @@ export function ScanTab({ t, scan }: { t: Translate; scan: ScanReport }) {
   );
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-5 rounded-sm border-2 border-ink bg-paper p-5">
-        <p className="grid size-24 shrink-0 place-items-center rounded-sm border-2 border-ink bg-ink text-center text-paper">
-          <span className="text-3xl font-extrabold leading-none">
+      <div className="card flex items-center gap-4 p-4 sm:gap-5 sm:p-5">
+        <p className="grid size-20 shrink-0 place-items-center rounded-full bg-ink text-center text-paper sm:size-24">
+          <span className="text-2xl font-extrabold leading-none sm:text-3xl">
             {scan.totalSeconds}s
             <span className="block text-xs font-semibold">{t('first scan')}</span>
           </span>
         </p>
-        <div className="min-w-56 flex-1">
-          <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Eye aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight wrap-anywhere sm:text-2xl">
+            <Eye aria-hidden className="shrink-0 max-sm:hidden" />
             {t('Recruiter simulation')}
           </h2>
           <p className="mt-1 font-semibold">{t(scan.verdict)}</p>
@@ -49,19 +49,19 @@ export function ScanTab({ t, scan }: { t: Translate; scan: ScanReport }) {
         </div>
       </div>
 
-      <section className="rounded-sm border-2 border-ink bg-paper p-5">
-        <h3 className="text-xl font-semibold">{t('What a recruiter sees, in order')}</h3>
+      <section className="card p-4 sm:p-5">
+        <h3 className="text-lg font-semibold">{t('What a recruiter sees, in order')}</h3>
         <ol className="mt-3 grid gap-4">
           {scan.stops.map((s) => (
             <li key={s.order} className="grid gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="grid size-7 place-items-center rounded-sm bg-ink font-bold text-paper">
+                <span className="grid size-7 place-items-center rounded-full bg-ink font-bold text-paper">
                   {s.order}
                 </span>
                 <span className="font-bold">{t(s.area)}</span>
                 <span
                   className={cn(
-                    'rounded-sm px-1.5 text-xs font-bold uppercase',
+                    'rounded-full px-2.5 py-0.5 text-xs font-semibold',
                     LEVEL[s.level].cls,
                   )}
                 >
@@ -69,13 +69,13 @@ export function ScanTab({ t, scan }: { t: Translate; scan: ScanReport }) {
                 </span>
                 <span className="ml-auto text-sm text-muted">{s.seconds}s</span>
               </div>
-              <div className="h-2 rounded-sm bg-rule" aria-hidden>
+              <div className="h-2 overflow-hidden rounded-full bg-rule" aria-hidden>
                 <div
-                  className="h-full rounded-sm bg-ink"
+                  className="h-full rounded-full bg-ink"
                   style={{ width: `${Math.min(100, (s.seconds / 2) * 100)}%` }}
                 />
               </div>
-              <p className="rounded-sm bg-sand px-3 py-2 text-[15px] italic">{s.saw}</p>
+              <p className="rounded-md bg-tint px-3 py-2 text-[15px] italic">{s.saw}</p>
               <p className="text-[15px] text-muted">{t(s.note)}</p>
             </li>
           ))}
@@ -91,15 +91,15 @@ export function ScanTab({ t, scan }: { t: Translate; scan: ScanReport }) {
         {list(t('Weak spots'), scan.weaknesses, t('No weak spots in the first scan.'))}
       </div>
 
-      <section className="rounded-sm border-2 border-ink bg-paper p-5">
-        <h3 className="text-xl font-semibold">{t('Easily overlooked')}</h3>
+      <section className="card p-4 sm:p-5">
+        <h3 className="text-lg font-semibold">{t('Easily overlooked')}</h3>
         <p className="mt-1 text-[15px] text-muted">
           {t('Good content that sits outside the scan path, so it is likely to be missed.')}
         </p>
         {scan.overlooked.length ? (
           <ul className="mt-3 grid gap-3">
             {scan.overlooked.map((o, i) => (
-              <li key={i} className="rounded-sm bg-sand px-3 py-2 text-[15px]">
+              <li key={i} className="rounded-md bg-tint px-3 py-2 text-[15px]">
                 <p className="italic">“{o.text}”</p>
                 <p className="text-muted">{t(o.why)}</p>
               </li>

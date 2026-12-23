@@ -3,7 +3,7 @@ import { Check, ChevronDown, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Translate } from '@/i18n';
-import { bandClass, bandLabel, jumpFor, type JumpTo } from './shared';
+import { bandClass, bandLabel, jumpFor, ScoreRing, type JumpTo } from './shared';
 import type { CategoryScore, Priority } from '@/review/types';
 
 export function ScoreTab({
@@ -24,19 +24,12 @@ export function ScoreTab({
   const [all, setAll] = useState(false);
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-5 rounded-sm border-2 border-ink bg-paper p-5">
-        <p
-          className={cn(
-            'grid size-24 shrink-0 place-items-center rounded-sm border-2 border-ink text-4xl font-extrabold',
-            bandClass(overall),
-          )}
-        >
-          {overall}
-        </p>
-        <div className="min-w-56 flex-1">
-          <h2 className="text-2xl font-bold tracking-tight">
+      <div className="card flex items-center gap-4 p-4 sm:gap-5 sm:p-5">
+        <ScoreRing value={overall}>{overall}</ScoreRing>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
             {t('Overall score')}: {overall}/100{' '}
-            <span className="rounded-sm border-2 border-ink px-2 align-middle text-base">
+            <span className="inline-block rounded-full border border-field px-2.5 align-middle text-sm font-semibold">
               {t(bandLabel(overall))}
             </span>
           </h2>
@@ -57,8 +50,8 @@ export function ScoreTab({
         </div>
       </div>
       {priorities.length > 0 && (
-        <section className="rounded-sm border-2 border-ink bg-accent p-5" aria-labelledby="prio-h">
-          <h3 id="prio-h" className="text-xl font-semibold">
+        <section className="card border-l-4 border-l-accent p-4 sm:p-5" aria-labelledby="prio-h">
+          <h3 id="prio-h" className="text-lg font-semibold">
             {t('Fix these first')}
           </h3>
           <p className="mt-1 text-[15px]">
@@ -66,11 +59,11 @@ export function ScoreTab({
           </p>
           <ol className="mt-3 grid gap-3">
             {priorities.slice(0, 3).map((p, i) => (
-              <li key={i} className="flex gap-3 text-[15px]">
-                <span className="grid size-7 shrink-0 place-items-center rounded-sm bg-ink font-bold text-paper">
+              <li key={i} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2 text-[15px] sm:grid-cols-[auto_1fr_auto]">
+                <span className="grid size-7 place-items-center rounded-full bg-ink font-bold text-paper">
                   {i + 1}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <p className="font-bold">{t(p.text)}</p>
                   <p className="text-sm">
                     {t(p.category)} ·{' '}
@@ -79,7 +72,7 @@ export function ScoreTab({
                     </span>
                   </p>
                 </div>
-                <Button size="sm" onClick={() => onJump(jumpFor(categories, p.category))}>
+                <Button size="sm" className="col-start-2 justify-self-start sm:col-start-3" onClick={() => onJump(jumpFor(categories, p.category))}>
                   {t('Go fix it')}
                 </Button>
               </li>
@@ -99,12 +92,12 @@ export function ScoreTab({
       </Button>
       <div id="score-detail" hidden={!all} className={all ? 'grid gap-4' : undefined}>
         {categories.map((c) => (
-          <article key={c.id} className="rounded-sm border-2 border-ink bg-paper p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-xl font-semibold">{t(c.label)}</h3>
+          <article key={c.id} className="card p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <h3 className="text-lg font-semibold">{t(c.label)}</h3>
               <p
                 className={cn(
-                  'rounded-sm border-2 border-ink px-2 text-lg font-semibold',
+                  'rounded-full border border-transparent px-2.5 text-sm font-semibold',
                   bandClass(c.score),
                 )}
               >
@@ -115,15 +108,15 @@ export function ScoreTab({
               {t('Counts for {n}% of the overall score', { n: c.weight })}
             </p>
             <div
-              className="mt-2 h-2.5 rounded-sm bg-rule"
+              className="mt-2 h-2 overflow-hidden rounded-full bg-rule"
               role="img"
               aria-label={`${c.score} / 100, ${t(bandLabel(c.score))}`}
             >
-              <div className="h-full rounded-sm bg-ink" style={{ width: `${c.score}%` }} />
+              <div className="h-full rounded-full bg-ink" style={{ width: `${c.score}%` }} />
             </div>
             <p className="mt-2 font-semibold">{t(c.verdict)}</p>
 
-            <h4 className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted">
+            <h4 className="mt-4 text-sm font-semibold text-muted">
               {t('Why this score')}
             </h4>
             <ul className="mt-1 grid gap-1.5">
@@ -131,11 +124,11 @@ export function ScoreTab({
                 <li key={i} className="flex gap-2 text-[15px]">
                   {f.ok ? (
                     <Check
-                      className="mt-0.5 size-4 shrink-0 text-emerald-700"
+                      className="mt-0.5 size-4 shrink-0 text-good"
                       aria-label={t('Good')}
                     />
                   ) : (
-                    <X className="mt-0.5 size-4 shrink-0 text-red-700" aria-label={t('Problem')} />
+                    <X className="mt-0.5 size-4 shrink-0 text-bad" aria-label={t('Problem')} />
                   )}
                   <span>{t(f.text)}</span>
                 </li>
@@ -144,12 +137,12 @@ export function ScoreTab({
 
             {c.examples.length > 0 && (
               <>
-                <h4 className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted">
+                <h4 className="mt-4 text-sm font-semibold text-muted">
                   {t('From your resume')}
                 </h4>
                 <ul className="mt-1 grid gap-3">
                   {c.examples.map((e, i) => (
-                    <li key={i} className="rounded-sm bg-sand px-3 py-2 text-[15px]">
+                    <li key={i} className="rounded-md bg-tint px-3 py-2 text-[15px]">
                       <p className="italic">“{e.quote}”</p>
                       <p className="text-sm text-muted">{e.where}</p>
                       {e.rewrite && (
@@ -165,7 +158,7 @@ export function ScoreTab({
 
             {c.fixes.length > 0 && (
               <>
-                <h4 className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted">
+                <h4 className="mt-4 text-sm font-semibold text-muted">
                   {t('How to improve it')}
                 </h4>
                 <ol className="mt-1 grid list-decimal gap-1.5 pl-5 text-[15px]">

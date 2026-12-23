@@ -1,6 +1,5 @@
 import type { RefObject } from 'react';
 import {
-  ChevronRight,
   ClipboardPaste,
   FileUp,
   FolderOpen,
@@ -10,8 +9,9 @@ import {
 import type { StoredResume } from '@/model/types';
 import { Tabs } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/input';
 import type { Translate } from '@/i18n';
-import { Spinner, type Source } from './shared';
+import { Spinner, StepNav, type Source } from './shared';
 
 interface Props {
   t: Translate;
@@ -52,14 +52,14 @@ export function UploadStep({
   onContinue,
 }: Props) {
   return (
-    <div className="grid gap-4">
+    <div className="flex flex-1 flex-col gap-4">
       <p className="max-w-[70ch] text-muted">
         {t(
           'Start by choosing the resume you want checked. Next you get the review, then you can match it to a job.',
         )}
       </p>
-      <section className="rounded-sm border-2 border-ink bg-paper p-5" aria-labelledby="src-h">
-        <h2 id="src-h" className="text-xl font-semibold">
+      <section className="card p-4 sm:p-5" aria-labelledby="src-h">
+        <h2 id="src-h" className="text-lg font-semibold">
           {t('Choose the resume to review')}
         </h2>
         <Tabs
@@ -86,7 +86,7 @@ export function UploadStep({
                   id="saved-pick"
                   value={savedId}
                   onChange={(e) => onSavedId(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-sm border-2 border-ink bg-paper px-2 font-semibold"
+                  className="mt-1 min-h-11 w-full rounded-md border border-field bg-paper px-3 font-semibold"
                 >
                   {list.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -102,10 +102,10 @@ export function UploadStep({
             ))}
 
           {source === 'upload' && (
-            <>
+            <div className="rounded-md border border-dashed border-field p-3 text-center sm:p-6">
               <Button
                 variant="primary"
-                className="w-full"
+                className="w-full whitespace-normal py-1 sm:w-auto sm:min-w-64"
                 disabled={busy}
                 onClick={() => fileInput.current?.click()}
               >
@@ -132,22 +132,22 @@ export function UploadStep({
               {error && !busy && (
                 <div
                   role="alert"
-                  className="mt-3 flex flex-wrap items-center gap-3 rounded-sm border-2 border-ink bg-accent p-3 text-[15px]"
+                  className="card mt-3 flex flex-wrap items-center gap-3 border-l-4 border-l-accent p-3 text-left text-[15px]"
                 >
                   <TriangleAlert className="size-5 shrink-0" aria-hidden />
-                  <p className="min-w-52 flex-1 font-semibold">{error}</p>
+                  <p className="min-w-40 flex-1 font-semibold">{error}</p>
                   <Button size="sm" onClick={onRetry}>
                     <RotateCcw />
                     {t('Try again')}
                   </Button>
                 </div>
               )}
-              <p className="mt-2 text-sm text-muted">
+              <p className="mt-2 text-sm text-muted wrap-anywhere">
                 {fileName
                   ? t('Loaded: {name}', { name: fileName })
                   : t('PDF, Word (.docx), HTML, text, or a file downloaded from this site.')}
               </p>
-            </>
+            </div>
           )}
 
           {source === 'paste' && (
@@ -155,7 +155,7 @@ export function UploadStep({
               <label htmlFor="paste-box" className="text-sm font-bold">
                 {t('Paste your resume text')}
               </label>
-              <textarea
+              <Textarea
                 id="paste-box"
                 value={pasted}
                 onChange={(e) => onPasted(e.target.value)}
@@ -163,18 +163,13 @@ export function UploadStep({
                 placeholder={t(
                   'Name, contact details, then sections such as Experience, Education, Skills…',
                 )}
-                className="mt-1 w-full rounded-sm border-2 border-ink bg-paper p-2 text-[15px]"
+                className="mt-1 text-[15px]"
               />
             </>
           )}
         </div>
       </section>
-      <div className="flex justify-end">
-        <Button variant="primary" disabled={!canContinue} onClick={onContinue}>
-          {t('Continue to review')}
-          <ChevronRight />
-        </Button>
-      </div>
+      <StepNav next={{ label: t('Continue to review'), onClick: onContinue, disabled: !canContinue }} />
     </div>
   );
 }

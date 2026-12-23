@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentType, KeyboardEvent, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export interface TabItem<T extends string> {
@@ -8,28 +8,17 @@ export interface TabItem<T extends string> {
   badge?: ReactNode;
 }
 
-/* One tab row for the whole app. role="tablist"/"tab"/aria-selected; every tab is 44px or taller. */
+/* One segmented control for the whole app. Arrow keys move between tabs; every tab is 44px or taller. */
 const LOOK = {
-  /** Underlined, full width: switches panes */
-  underline: {
-    list: 'flex border-b border-rule bg-paper',
-    tab: 'min-h-12 flex-1 border-b-[3px] font-bold',
-    on: 'border-ink',
-    off: 'border-transparent text-muted',
-  },
-  /** Boxed buttons that wrap */
+  /** Side by side; scrolls sideways when the labels do not fit */
   box: {
-    list: 'flex flex-wrap gap-2',
-    tab: 'min-h-11 rounded-sm border-2 px-4 font-bold',
-    on: 'border-ink bg-ink text-paper',
-    off: 'border-ink bg-paper hover:bg-tint',
+    list: 'no-scrollbar flex gap-1 overflow-x-auto',
+    tab: 'flex-1 px-3.5 text-[15px]',
   },
-  /** Equal-width boxes with an icon above the label */
+  /** Equal widths with the icon above the label */
   stack: {
-    list: 'grid grid-cols-3 gap-1',
-    tab: 'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-sm border-2 text-sm font-bold [&_svg]:size-4',
-    on: 'border-ink bg-ink text-paper',
-    off: 'border-rule bg-paper hover:border-ink',
+    list: 'grid auto-cols-fr grid-flow-col gap-1',
+    tab: 'flex-col gap-0.5 px-1 py-1 text-sm',
   },
 } as const;
 
@@ -37,14 +26,24 @@ export function Tabs<T extends string>({ items, value, onChange, label, variant 
   items: readonly TabItem<T>[]; value: T; onChange: (id: T) => void; label: string; variant?: keyof typeof LOOK; className?: string;
 }) {
   const look = LOOK[variant];
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = (items.findIndex((i) => i.id === value) + step + items.length) % items.length;
+    onChange(items[next].id);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  };
   return (
-    <div role="tablist" aria-label={label} className={cn(look.list, className)}>
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cn('rounded-lg bg-rule/70 p-1', look.list, className)}>
       {items.map(({ id, label: name, icon: Icon, badge }) => (
-        <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)}
-          className={cn(look.tab, value === id ? look.on : look.off)}>
+        <button key={id} type="button" role="tab" aria-selected={value === id} tabIndex={value === id ? 0 : -1}
+          onClick={(e) => { onChange(id); e.currentTarget.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }}
+          className={cn('flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-md font-semibold transition-colors focus-visible:-outline-offset-3 [&_svg]:size-4', look.tab,
+            value === id ? 'bg-ink text-paper' : 'text-muted hover:bg-paper hover:text-ink')}>
           {Icon ? <Icon /> : null}
           {name}
-          {badge ? <span className={cn('ml-2 rounded-sm px-1.5 text-sm', value === id ? 'bg-accent text-on-accent' : 'bg-ink text-paper')}>{badge}</span> : null}
+          {badge ? <span className={cn('ml-2 rounded-full px-2 text-sm', value === id ? 'bg-accent text-on-accent' : 'bg-paper text-ink')}>{badge}</span> : null}
         </button>
       ))}
     </div>

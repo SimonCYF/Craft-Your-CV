@@ -62,7 +62,7 @@ const HandleContext = createContext<{ attributes: object; listeners: object | un
 export function SortableRow({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn(className, isDragging && 'relative z-10 bg-paper shadow-[0_6px_0_-2px_var(--color-ink)]')}>
+    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn(className, isDragging && 'relative z-10 rounded-lg bg-paper shadow-pop')}>
       <HandleContext.Provider value={{ attributes, listeners, setActivator: setActivatorNodeRef }}>{children}</HandleContext.Provider>
     </div>
   );
@@ -75,7 +75,7 @@ export function DragHandle({ what }: { what: string }) {
   const { attributes, listeners, setActivator } = ctx;
   return (
     <button type="button" ref={setActivator} {...attributes} {...listeners} aria-label={t('Drag to move {what}', { what })} title={t('Drag to reorder')}
-      className="relative flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-tint hover:text-ink active:cursor-grabbing">
+      className="relative flex size-9 pointer-coarse:size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-tint hover:text-ink active:cursor-grabbing">
       <GripVertical className="size-5" />
     </button>
   );
@@ -90,7 +90,7 @@ export function Panel({ title, children, defaultOpen = false, actions, handle, l
   const id = useId();
   const item = level === 'item';
   return (
-    <div className={cn(item ? 'rounded-sm border bg-paper pl-1 pr-2' : 'border-b border-rule', item && (open ? 'border-ink' : 'border-rule'))}>
+    <div className={cn(item ? 'rounded-lg border bg-paper px-1' : 'border-b border-rule', item && (open ? 'border-ink' : 'border-rule'))}>
       <div className="flex items-center gap-0.5">
         {handle}
         <button
@@ -98,14 +98,14 @@ export function Panel({ title, children, defaultOpen = false, actions, handle, l
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
-          className={cn('flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left font-bold', item ? 'text-base' : 'text-lg')}
+          className={cn('flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left font-bold', item ? 'pl-1 text-base' : 'text-lg')}
         >
-          {open ? <Minus className="size-4 shrink-0" /> : <Plus className="size-4 shrink-0" />}
+          {open ? <Minus className="size-4 shrink-0 text-muted" /> : <Plus className="size-4 shrink-0 text-muted" />}
           <span className="truncate">{title}</span>
         </button>
         {actions}
       </div>
-      <div id={id} hidden={!open} className={cn('grid grid-cols-1 gap-3.5', item ? 'px-2 pb-3' : 'pb-5')}>
+      <div id={id} hidden={!open} className={cn('grid grid-cols-1 gap-3.5', item ? 'px-1 pb-3 sm:px-2' : 'pb-5')}>
         {open ? children : null}
       </div>
     </div>
@@ -122,20 +122,20 @@ export function Disclosure({ title, summary, count, children, open, onOpenChange
   const id = useId();
   const isOpen = alwaysOpen || !!open;
   return (
-    <section id={anchor} className="mt-3 scroll-mt-3 rounded-sm border-2 border-ink bg-paper">
+    <section id={anchor} className={cn('card mt-3 scroll-mt-3', !alwaysOpen && isOpen && 'border-ink')}>
       {alwaysOpen ? (
-        <h2 className="px-3 pt-3 text-lg font-semibold">{title}</h2>
+        <h2 className="px-4 pt-4 text-lg font-semibold">{title}</h2>
       ) : (
-        <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpenChange?.(!isOpen)} className="flex min-h-14 w-full items-center gap-3 px-3 text-left">
-          <ChevronDown className={cn('size-5 shrink-0 transition-transform', isOpen && 'rotate-180')} aria-hidden />
+        <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpenChange?.(!isOpen)} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-2 text-left hover:bg-tint">
+          <ChevronDown className={cn('size-5 shrink-0 text-muted transition-transform', isOpen && 'rotate-180')} aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-lg font-semibold">{title}</span>
             {summary ? <span className="block truncate text-sm text-muted">{summary}</span> : null}
           </span>
-          {count !== undefined ? <span className="rounded-sm bg-ink px-2 text-sm font-bold text-paper">{count}</span> : null}
+          {count !== undefined ? <span className="rounded-full bg-tint px-2.5 text-sm font-semibold">{count}</span> : null}
         </button>
       )}
-      <div id={id} hidden={!isOpen} className={cn('px-3 pb-3', !alwaysOpen && 'border-t border-rule')}>{isOpen ? children : null}</div>
+      <div id={id} hidden={!isOpen} className={cn('px-4 pb-4', !alwaysOpen && 'border-t border-rule')}>{isOpen ? children : null}</div>
     </section>
   );
 }
@@ -146,11 +146,11 @@ export function AccordionRow({ id, title, status, open, onToggle, handle, action
 }) {
   const panel = useId();
   return (
-    <div id={id} className={cn('scroll-mt-3 border-b border-rule last:border-b-0', open && 'bg-tint/40')}>
+    <div id={id} className={cn('card mt-2 scroll-mt-3 px-1', open && 'border-ink')}>
       <div className="flex items-center gap-0.5">
         {handle}
-        <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 py-1.5 text-left hover:bg-tint">
-          <ChevronDown className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
+        <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-2 text-left hover:bg-tint">
+          <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-bold">{title}</span>
             <span className="block truncate text-sm text-muted">{status}</span>
@@ -158,7 +158,7 @@ export function AccordionRow({ id, title, status, open, onToggle, handle, action
         </button>
         {actions}
       </div>
-      <div id={panel} hidden={!open} className="grid grid-cols-1 gap-3.5 px-2 pb-4 pt-1">{open ? children : null}</div>
+      <div id={panel} hidden={!open} className="grid grid-cols-1 gap-3.5 px-1 pb-4 pt-2 sm:px-2">{open ? children : null}</div>
     </div>
   );
 }
@@ -280,13 +280,13 @@ export function ImageField({ label, hint, value, onPick, onRemove, shape = 'squa
   const t = useT();
   const id = useId();
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       {hint ? <p className="text-sm text-muted">{hint}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
-        {value ? <img src={value} alt="" className={cn('rounded-sm border border-rule bg-sheet', shape === 'square' ? 'size-14 object-contain p-0.5' : shape === 'portrait' ? 'aspect-[4/5] w-24 object-cover' : 'max-h-28 w-40 object-contain')} /> : null}
+        {value ? <img src={value} alt="" className={cn('rounded-md border border-rule bg-sheet', shape === 'square' ? 'size-14 object-contain p-0.5' : shape === 'portrait' ? 'aspect-[4/5] w-24 object-cover' : 'max-h-28 w-40 object-contain')} /> : null}
         <input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif"
-          className="max-w-full text-[15px] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-sm file:border-2 file:border-solid file:border-ink file:bg-paper file:px-3 file:font-bold"
+          className="min-w-0 max-w-full text-[15px] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-field file:bg-paper file:px-4 file:font-semibold file:text-ink hover:file:border-ink hover:file:bg-tint"
           onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onPick(file); }} />
         {value ? <Button size="sm" onClick={onRemove}>{t('Remove')}</Button> : null}
       </div>

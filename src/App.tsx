@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Resume, StoredResume } from '@/model/types';
 import { loadAll, saveAll } from '@/model/store';
 import { newId } from '@/model/normalize';
+import { Button } from '@/components/ui/button';
 import { ToastProvider, useToast } from '@/lib/toast';
 import { COPY } from '@/copy';
 import { useT } from '@/i18n';
@@ -95,21 +96,24 @@ function Shell() {
   const current = openId ? list.find((r) => r.id === openId) : undefined;
   if (openId && !current) {
     return (
-      <div className="mx-auto max-w-xl p-8">
-        <h1 className="text-3xl font-bold tracking-tight">
-          {t('This resume is not on this device')}
-        </h1>
-        <p className="mt-3 text-muted">
-          {t(
-            'It may have been deleted, or made in another browser. Resumes are kept in the browser they were made in.',
-          )}
-        </p>
-        <button
-          className="mt-6 min-h-11 rounded-sm border-2 border-ink bg-ink px-4 font-bold text-paper"
-          onClick={() => go(null)}
-        >
-          {t('Back to My resumes')}
-        </button>
+      <div className="mx-auto max-w-xl px-4 py-10 sm:px-8">
+        <div className="card p-5 sm:p-8">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            {t('This resume is not on this device')}
+          </h1>
+          <p className="mt-3 text-muted">
+            {t(
+              'It may have been deleted, or made in another browser. Resumes are kept in the browser they were made in.',
+            )}
+          </p>
+          <Button
+            variant="primary"
+            className="mt-6 w-full whitespace-normal sm:w-auto"
+            onClick={() => go(null)}
+          >
+            {t('Back to My resumes')}
+          </Button>
+        </div>
       </div>
     );
   }

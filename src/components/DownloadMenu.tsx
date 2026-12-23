@@ -36,17 +36,17 @@ export function DownloadMenu({ formats }: { formats: DownloadFormat[] }) {
 
   return (
     <div ref={root} className="relative" onKeyDown={onKeyDown}>
-      <Button size="sm" variant="accent" className="border-accent" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      <Button size="sm" variant="accent" className="max-sm:size-11 max-sm:px-0" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true); } }}>
-        <Download />{t('Download')}<ChevronDown />
+        <Download /><span className="max-sm:sr-only">{t('Download')}</span><ChevronDown className="max-sm:hidden" />
       </Button>
       {open ? (
-        <div id={menuId} role="menu" aria-label={t('Download')} className="absolute right-0 top-full z-40 mt-1 grid min-w-48 rounded-sm border-2 border-ink bg-paper py-1 text-ink">
+        <div id={menuId} role="menu" aria-label={t('Download')} className="absolute right-0 top-full z-40 mt-2 grid w-max min-w-52 max-w-[calc(100vw-1rem)] rounded-lg border border-rule bg-paper p-1 text-ink shadow-pop">
           {formats.map((f) => (
             <button key={f.id} type="button" role="menuitem" tabIndex={-1}
               onClick={() => { close(true); f.onSelect(); }}
-              className="flex min-h-11 items-center gap-2 px-3 text-left text-[15px] font-semibold hover:bg-tint focus-visible:bg-tint">
+              className="flex min-h-11 items-center gap-2 rounded-md px-3 text-left text-[15px] font-semibold hover:bg-tint focus-visible:bg-tint">
               <span aria-hidden className="[&_svg]:size-4">{f.icon}</span>{f.label}
             </button>
           ))}

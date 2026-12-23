@@ -1,5 +1,6 @@
 import { Copy, Download, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input, Textarea } from '@/components/ui/input';
 import type { Translate } from '@/i18n';
 import { generateCoverLetter } from '@/review/coverLetter';
 
@@ -48,11 +49,10 @@ export function LetterTab({
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
-  const field = 'mt-1 min-h-11 w-full rounded-sm border-2 border-ink bg-paper px-2';
   return (
     <div className="grid gap-4">
-      <div className="rounded-sm border-2 border-ink bg-paper p-5">
-        <h2 className="text-2xl font-bold tracking-tight">{t('Cover letter')}</h2>
+      <div className="card p-4 sm:p-5">
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{t('Cover letter')}</h2>
         <p className="mt-1 text-muted">
           {hasAd
             ? t(
@@ -67,9 +67,9 @@ export function LetterTab({
             <label htmlFor="cl-company" className="text-sm font-bold">
               {t('Company')}
             </label>
-            <input
+            <Input
               id="cl-company"
-              className={field}
+              className="mt-1"
               value={company}
               onChange={(e) => onCompany(e.target.value)}
               placeholder={t('Company name')}
@@ -79,9 +79,9 @@ export function LetterTab({
             <label htmlFor="cl-manager" className="text-sm font-bold">
               {t('Hiring manager (optional)')}
             </label>
-            <input
+            <Input
               id="cl-manager"
-              className={field}
+              className="mt-1"
               value={manager}
               onChange={(e) => onManager(e.target.value)}
               placeholder={t('For example: Ms Lim')}
@@ -89,28 +89,30 @@ export function LetterTab({
           </div>
         </div>
       </div>
-      <div className="rounded-sm border-2 border-ink bg-paper p-5">
+      <div className="card p-4 sm:p-5">
         <label htmlFor="cl-text" className="sr-only">
           {t('Cover letter text')}
         </label>
-        <textarea
+        <Textarea
           id="cl-text"
           value={text}
           onChange={(e) => onEdit(e.target.value)}
           rows={18}
-          className="w-full rounded-sm border-2 border-rule bg-paper p-3 text-[15px] leading-relaxed focus:border-ink"
+          className="p-3 text-[15px] leading-relaxed"
         />
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button variant="primary" size="sm" onClick={copy}>
-            <Copy />
-            {t('Copy')}
-          </Button>
-          <Button size="sm" onClick={save}>
-            <Download />
-            {t('Download .txt')}
-          </Button>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <Button variant="primary" size="sm" onClick={copy}>
+              <Copy />
+              {t('Copy')}
+            </Button>
+            <Button size="sm" className="whitespace-normal py-1" onClick={save}>
+              <Download />
+              {t('Download .txt')}
+            </Button>
+          </div>
           {edited && (
-            <Button size="sm" variant="ghost" onClick={() => onEdit(null)}>
+            <Button size="sm" variant="ghost" className="whitespace-normal py-1 text-left" onClick={() => onEdit(null)}>
               <RotateCcw />
               {t('Rewrite from my resume')}
             </Button>
@@ -127,8 +129,8 @@ export function LetterTab({
           </p>
         )}
       </div>
-      <div className="rounded-sm border-2 border-ink bg-paper p-5">
-        <h3 className="text-xl font-semibold">{t('Check before you send')}</h3>
+      <div className="card p-4 sm:p-5">
+        <h3 className="text-lg font-semibold">{t('Check before you send')}</h3>
         <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-[15px]">
           {letter.notes.map((n, i) => (
             <li key={i}>{t(n)}</li>

@@ -34,11 +34,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className={`on-ink fixed bottom-6 left-1/2 z-[60] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-sm border-l-[6px] border-accent bg-ink px-4 py-3 font-semibold text-paper transition-opacity duration-300 ${visible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        className={`on-ink fixed bottom-6 left-1/2 w-max max-lg:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[60] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-lg bg-ink px-4 py-3 shadow-pop font-semibold text-paper transition-opacity duration-300 ${visible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
         <span>{message}</span>
         {action && visible && (
-          <button type="button" onClick={press} className="min-h-9 rounded-sm px-2 font-bold text-accent underline underline-offset-4">
+          <button type="button" onClick={press} className="min-h-11 rounded-sm px-2 font-bold text-accent">
             {action.label}
           </button>
         )}

@@ -90,12 +90,12 @@ export default function Start({ onCreate }: Props) {
   if (busy)
     return (
       <section aria-labelledby="start-h" className="grid gap-6">
-        <h1 id="start-h" className="text-3xl font-bold tracking-tight sm:text-4xl">
+        <h1 id="start-h" className="text-2xl font-bold tracking-tight sm:text-3xl">
           {t('Start your resume')}
         </h1>
         <p
           role="status"
-          className="flex items-center gap-3 rounded-sm border-2 border-ink p-6 text-lg font-semibold"
+          className="card flex items-center gap-3 p-6 text-lg font-semibold"
         >
           <Spinner />
           {t(busy === 'file' ? 'Reading your file…' : 'Reading your details…')}
@@ -126,22 +126,21 @@ export default function Start({ onCreate }: Props) {
       </label>
     );
 
-  const card = 'flex flex-col gap-3 rounded-sm border-2 border-ink bg-paper p-5';
+  const card = 'card flex min-w-0 flex-col gap-3 p-4 sm:p-5';
+  const title = 'flex items-center gap-2 text-lg font-semibold [&_svg]:size-5 [&_svg]:shrink-0';
 
   return (
     <section aria-labelledby="start-h">
-      <div className="border-b-[3px] border-ink pb-3">
-        <h1 id="start-h" className="text-3xl font-bold tracking-tight sm:text-4xl">
-          {t('Start your resume')}
-        </h1>
-      </div>
+      <h1 id="start-h" className="text-2xl font-bold tracking-tight sm:text-3xl">
+        {t('Start your resume')}
+      </h1>
 
       {error && (
         <div
           role="alert"
-          className="mt-6 flex flex-wrap items-center gap-3 rounded-sm border-2 border-ink bg-accent p-3 text-[15px] text-on-accent"
+          className="card mt-5 flex flex-wrap items-center gap-3 border-bad p-4 text-[15px]"
         >
-          <TriangleAlert className="size-5 shrink-0" aria-hidden />
+          <TriangleAlert className="size-5 shrink-0 text-bad" aria-hidden />
           <p className="min-w-52 flex-1 font-semibold">{error}</p>
           <Button size="sm" onClick={() => (retry.current ? retry.current() : setError(null))}>
             <RotateCcw />
@@ -153,22 +152,22 @@ export default function Start({ onCreate }: Props) {
         </div>
       )}
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+      <div className="mt-6 grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
         <div className={card}>
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
-            <PenLine className="size-5" aria-hidden />
+          <h2 className={title}>
+            <PenLine aria-hidden />
             {t('Start from scratch')}
           </h2>
           <p className="flex-1 text-muted">
             {t('Add your contact details, experience, education and skills, then save as PDF.')}
           </p>
-          <Button variant="primary" onClick={scratch}>
+          <Button variant="accent" className="whitespace-normal" onClick={scratch}>
             <PenLine />
             {t('Start from scratch')}
           </Button>
         </div>
         <div
-          className={`${card} ${drag ? 'bg-tint' : ''}`}
+          className={`${card} border-dashed ${drag ? 'border-ink bg-tint' : 'border-field'}`}
           onDragOver={(e) => {
             e.preventDefault();
             setDrag(true);
@@ -180,8 +179,8 @@ export default function Start({ onCreate }: Props) {
             pickFile(e.dataTransfer.files[0]);
           }}
         >
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
-            <FileUp className="size-5" aria-hidden />
+          <h2 className={title}>
+            <FileUp aria-hidden />
             {t('Upload my old CV')}
           </h2>
           <p className="text-muted">
@@ -201,15 +200,15 @@ export default function Start({ onCreate }: Props) {
             aria-label={t('Upload my old CV')}
             onChange={(e) => pickFile(e.target.files?.[0])}
           />
-          <Button variant="primary" onClick={() => fileInput.current?.click()}>
+          <Button className="whitespace-normal" onClick={() => fileInput.current?.click()}>
             <FileUp />
             {t('Choose a file')}
           </Button>
         </div>
 
-        <div className={card}>
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
-            <ClipboardPaste className="size-5" aria-hidden />
+        <div className={`${card} lg:col-start-2 lg:row-span-2 lg:row-start-1`}>
+          <h2 className={title}>
+            <ClipboardPaste aria-hidden />
             {t('Paste my details')}
           </h2>
           <Label htmlFor="start-paste" className="text-muted">
@@ -218,20 +217,25 @@ export default function Start({ onCreate }: Props) {
           <Textarea
             id="start-paste"
             rows={6}
+            className="min-h-40 flex-1"
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
           />
           <p className="text-[15px] text-muted">{t(note('text'))}</p>
           {device('device-paste')}
-          <Button variant="primary" disabled={!pasted.trim()} onClick={readPaste}>
+          <Button
+            variant="primary"
+            className="whitespace-normal"
+            disabled={!pasted.trim()}
+            onClick={readPaste}
+          >
             <ClipboardPaste />
             {t('Fill in my CV')}
           </Button>
         </div>
-
       </div>
 
-      <p className="mt-6">
+      <p className="mt-4">
         <button
           type="button"
           className="inline-flex min-h-11 items-center text-[15px] underline underline-offset-2 hover:no-underline"

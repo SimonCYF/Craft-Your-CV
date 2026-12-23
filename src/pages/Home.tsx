@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight,
   ClipboardCheck,
@@ -65,6 +65,14 @@ const STEPS: { name: string; text: string; go: 'templates' | 'review' }[] = [
   },
   { name: 'Apply', text: 'Match it to a job advert and write the cover letter.', go: 'review' },
 ];
+const TABS = [
+  ['overview', 'Home'],
+  ['templates', 'Craft'],
+  ['mine', 'My resumes'],
+  ['review', 'Review'],
+] as const;
+/* Secondary resume actions: icon over a small label on phones, one quiet line from sm up */
+const QUIET = 'min-w-0 flex-col gap-1 px-0 py-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm';
 const ROLE_IDEAS = ['Software Engineer', 'Business Analyst', 'IT Support', 'Project Manager'];
 
 export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }: Props) {
@@ -161,16 +169,11 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
   }
 
   const row = (r: StoredResume, version?: boolean) => (
-    <li
-      key={r.id}
-      className={`grid items-center gap-3 border-b border-rule py-4 sm:grid-cols-[auto_1fr_auto] ${version ? 'ml-6 rounded-sm bg-tint px-4 sm:ml-10' : ''}`}
-    >
-      <div className="hidden sm:block">
-        <TemplateThumb resume={r.resume} width={64} />
-      </div>
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 p-4 sm:p-5">
+      <TemplateThumb resume={r.resume} width={sb.desktop ? 64 : 56} />
       <div className="min-w-0">
-        <p className="truncate text-xl font-bold">{r.name || t('Untitled resume')}</p>
-        <p className="text-[15px] text-muted">
+        <p className="line-clamp-2 break-words text-lg font-semibold">{r.name || t('Untitled resume')}</p>
+        <p className="break-words text-sm text-muted">
           {version && r.target ? (
             <>
               <span className="font-bold text-ink">
@@ -185,52 +188,56 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
           })}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" size="sm" onClick={() => onOpen(r.id)}>
+      <div className="col-span-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <Button
+          variant="primary"
+          size="sm"
+          className="min-w-0 whitespace-normal"
+          onClick={() => onOpen(r.id)}
+        >
           {t('Edit')}
         </Button>
-        <Button size="sm" onClick={() => onReview(r.id)}>
+        <Button size="sm" className="min-w-0 whitespace-normal" onClick={() => onReview(r.id)}>
           <ClipboardCheck />
           {t('Review')}
         </Button>
-        {!version && <TailorDialog t={t} master={r} onCreate={onCreate} onReview={onReview} />}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            downloadResume(r.resume, r.name);
-            say(t(COPY.downloadDone));
-          }}
-        >
-          <Download />
-          {t('Download')}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() =>
-            onCreate(
-              structuredClone(r.resume),
-              t('{name} (copy)', { name: r.name || t('Untitled resume') }),
-              false,
-              { masterId: r.masterId, target: r.target, jobAdvert: r.jobAdvert, quickStep: r.quickStep },
-            )
-          }
-        >
-          <Copy />
-          {t('Duplicate')}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="sm:ml-1 sm:rounded-l-none sm:border-l-rule sm:pl-3"
-          onClick={() => softDelete(r)}
-        >
-          <Trash2 />
-          {t('Delete')}
-        </Button>
+        <div className="col-span-2 grid auto-cols-fr grid-flow-col sm:ml-auto sm:gap-1 sm:flex sm:flex-wrap">
+          {!version && <TailorDialog t={t} master={r} onCreate={onCreate} onReview={onReview} />}
+          <Button
+            size="sm"
+            variant="ghost"
+            className={QUIET}
+            onClick={() => {
+              downloadResume(r.resume, r.name);
+              say(t(COPY.downloadDone));
+            }}
+          >
+            <Download />
+            <span className="max-w-full truncate">{t('Download')}</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className={QUIET}
+            onClick={() =>
+              onCreate(
+                structuredClone(r.resume),
+                t('{name} (copy)', { name: r.name || t('Untitled resume') }),
+                false,
+                { masterId: r.masterId, target: r.target, jobAdvert: r.jobAdvert, quickStep: r.quickStep },
+              )
+            }
+          >
+            <Copy />
+            <span className="max-w-full truncate">{t('Duplicate')}</span>
+          </Button>
+          <Button size="sm" variant="ghost" className={QUIET} onClick={() => softDelete(r)}>
+            <Trash2 />
+            <span className="max-w-full truncate">{t('Delete')}</span>
+          </Button>
+        </div>
       </div>
-    </li>
+    </div>
   );
 
   const goto = (v: View) => {
@@ -275,7 +282,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
 
   return (
     <div
-      className={`min-h-screen bg-paper lg:grid motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-200 ${sb.rail ? 'lg:grid-cols-[64px_minmax(0,1fr)]' : 'lg:grid-cols-[272px_minmax(0,1fr)]'}`}
+      className={`min-h-screen bg-tint lg:grid motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-200 ${sb.rail ? 'lg:grid-cols-[64px_minmax(0,1fr)]' : 'lg:grid-cols-[272px_minmax(0,1fr)]'}`}
     >
       {!sb.desktop && (
         <div className="on-ink flex items-center gap-3 bg-ink px-2 py-1 text-paper">
@@ -286,7 +293,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
             aria-expanded={sb.panelOpen}
             aria-controls="home-sidebar"
             onClick={sb.open}
-            className="inline-flex size-11 items-center justify-center rounded-sm border-2 border-transparent hover:border-paper"
+            className="inline-flex size-11 items-center justify-center rounded-md hover:bg-ink-hover"
           >
             <Menu className="size-5" aria-hidden />
           </button>
@@ -322,7 +329,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
             aria-expanded={sb.desktop ? !sb.collapsed : true}
             aria-controls="home-sidebar"
             onClick={() => (sb.desktop ? sb.setCollapsed(!sb.collapsed) : sb.close())}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm border-2 border-transparent hover:border-paper"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-ink-hover"
           >
             {sb.rail ? (
               <PanelLeftOpen className="size-5" aria-hidden />
@@ -330,10 +337,6 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
               <PanelLeftClose className="size-5" aria-hidden />
             )}
           </button>
-        </div>
-        <div className={`px-3 pt-2 lg:px-4 ${sb.rail ? 'hidden' : ''}`}>
-          <LanguageSelect className="min-h-11 w-full rounded-sm border border-paper bg-ink px-2 text-[15px] font-semibold text-paper" />
-          <ThemeToggle className="mt-3 w-full" />
         </div>
         <nav
           className={`flex flex-col gap-1 px-3 py-3 lg:mt-2 lg:flex-1 ${sb.rail ? 'lg:px-2' : ''}`}
@@ -349,7 +352,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
                 aria-label={sb.rail ? label : undefined}
                 title={sb.rail ? label : undefined}
                 onClick={() => run(n.id)}
-                className={`flex min-h-12 shrink-0 items-center gap-3 rounded-sm border-2 px-3 text-left transition-colors duration-150 ${sb.rail ? 'justify-center px-0' : ''} ${on ? 'border-accent bg-accent text-on-accent' : 'border-transparent hover:border-paper'}`}
+                className={`flex min-h-12 shrink-0 items-center gap-3 rounded-md px-3 text-left transition-colors duration-150 ${sb.rail ? 'justify-center px-0' : ''} ${on ? 'bg-accent text-on-accent' : 'hover:bg-ink-hover'}`}
               >
                 <n.icon className="size-5 shrink-0" aria-hidden />
                 <span className={`min-w-0 ${sb.rail ? 'hidden' : ''}`}>
@@ -366,6 +369,10 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
             );
           })}
         </nav>
+        <div className={`px-3 pb-4 pt-2 lg:px-4 ${sb.rail ? 'hidden' : ''}`}>
+          <LanguageSelect className="min-h-11 w-full rounded-md border border-paper/30 bg-ink px-2 text-[15px] font-semibold text-paper" />
+          <ThemeToggle className="mt-2 w-full" />
+        </div>
         <input
           ref={fileInput}
           type="file"
@@ -386,10 +393,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
       </aside>
 
       <div className="min-w-0" inert={sb.panelOpen || undefined}>
-        <nav
-          aria-label={t('Breadcrumb')}
-          className="border-b border-rule px-5 py-3 text-[15px] sm:px-10"
-        >
+        <nav aria-label={t('Breadcrumb')} className="hidden px-8 pt-3 text-[15px] lg:block">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
               <button
@@ -413,26 +417,28 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
           </ol>
         </nav>
 
-        <main className="mx-auto max-w-5xl px-5 py-8 sm:px-10">
+        <main
+          className={`mx-auto max-w-5xl px-4 py-5 sm:px-8 lg:py-6 ${sb.desktop ? '' : 'pb-[calc(7rem+env(safe-area-inset-bottom))]'}`}
+        >
           {view === 'overview' && (
             <>
-              <section className="on-ink grid items-center gap-10 bg-ink px-6 py-10 text-paper sm:px-10 sm:py-14 lg:grid-cols-[1fr_auto]">
+              <section className="on-ink overflow-hidden rounded-xl bg-ink px-5 pt-8 text-paper sm:px-10 sm:pt-12 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-10 lg:py-14">
                 <div>
-                  <h1 className="max-w-[20ch] text-4xl font-extrabold uppercase leading-[.98] tracking-tight sm:text-6xl">
+                  <h1 className="max-w-[20ch] break-words text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl sm:leading-[1.05]">
                     {t('Craft a resume that gets you')}{' '}
                     <span className="text-accent">{t('shortlisted')}</span>
                   </h1>
-                  <p className="mt-6 max-w-[54ch] text-lg text-on-ink-muted">{t(COPY.tagline)}</p>
-                  <div className="mt-8 flex flex-wrap gap-3">
+                  <p className="mt-5 max-w-[54ch] text-lg text-on-ink-muted">{t(COPY.tagline)}</p>
+                  <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     <Button
                       variant="accent"
-                      className="border-accent"
+                      className="whitespace-normal"
                       onClick={() => goto('templates')}
                     >
                       {t('Craft my resume')}
                     </Button>
                     <Button
-                      className="border-paper text-paper hover:bg-paper hover:text-ink"
+                      className="whitespace-normal border-paper/40 bg-transparent text-paper hover:bg-paper hover:text-ink"
                       onClick={() => onReview()}
                     >
                       <ClipboardCheck />
@@ -440,34 +446,35 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
                     </Button>
                   </div>
                 </div>
-                <div className="rise hidden lg:block" aria-hidden>
-                  <div className="-rotate-2 rounded-sm bg-paper p-2 shadow-[0_18px_40px_-12px_color-mix(in_srgb,var(--color-shadow)_55%,transparent)] transition-transform duration-500 ease-out hover:rotate-0">
-                    <TemplateThumb resume={examples.classic} width={240} eager />
+                {/* On phones the page is cut off by the hero's bottom edge */}
+                <div
+                  className="rise mx-auto mt-8 h-40 w-fit sm:h-48 lg:mt-0 lg:h-auto"
+                  aria-hidden
+                >
+                  <div className="-rotate-2 rounded-sm bg-paper p-2 shadow-pop transition-transform duration-500 ease-out hover:rotate-0">
+                    <TemplateThumb resume={examples.classic} width={sb.desktop ? 240 : 200} eager />
                   </div>
                 </div>
               </section>
-              <section className="mt-12" aria-labelledby="how-h">
-                <h2
-                  id="how-h"
-                  className="border-b-[3px] border-ink pb-3 text-2xl font-bold tracking-tight sm:text-3xl"
-                >
+              <section className="mt-8 sm:mt-10" aria-labelledby="how-h">
+                <h2 id="how-h" className="text-xl font-bold tracking-tight sm:text-2xl">
                   {t('How it works')}
                 </h2>
-                <ol className="mt-6 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+                <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {STEPS.map((s, i) => (
                     <li key={s.name}>
                       <button
                         type="button"
                         onClick={() => (s.go === 'templates' ? goto('templates') : onReview())}
-                        className="h-full w-full rounded-none border-t-[3px] border-ink px-1 pb-4 pt-4 text-left transition-colors duration-200 hover:bg-tint"
+                        className="card flex h-full w-full items-start gap-3 p-4 text-left transition-colors duration-200 hover:border-ink sm:flex-col sm:p-5"
                       >
-                        <p className="flex items-center gap-2 text-xl font-semibold">
-                          <span className="grid size-8 place-items-center rounded-sm bg-accent font-bold">
-                            {i + 1}
-                          </span>
-                          {t(s.name)}
-                        </p>
-                        <p className="mt-2 text-[15px] text-muted">{t(s.text)}</p>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink font-bold text-paper">
+                          {i + 1}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-lg font-semibold">{t(s.name)}</span>
+                          <span className="mt-1 block text-[15px] text-muted">{t(s.text)}</span>
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -482,30 +489,62 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
 
           {view === 'mine' && list.length > 0 && (
             <section aria-labelledby="mine-h">
-              <div className="border-b-[3px] border-ink pb-3">
-                <h1 id="mine-h" className="text-3xl font-bold tracking-tight sm:text-4xl">
-                  {t('My resumes')}
-                </h1>
-              </div>
-              <>
-                <p className="mt-4 max-w-[70ch] text-[15px] text-muted">
-                  {t(
-                    'Keep one master resume, then use “Tailor” to make a separate version for each role you apply for.',
-                  )}
-                </p>
-                <ul>
-                  {roots.map((r) => (
-                    <Fragment key={r.id}>
+              <h1 id="mine-h" className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {t('My resumes')}
+              </h1>
+              <p className="mt-2 max-w-[70ch] text-[15px] text-muted">
+                {t(
+                  'Keep one master resume, then use “Tailor” to make a separate version for each role you apply for.',
+                )}
+              </p>
+              <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
+                {roots.map((r) => {
+                  const versions = versionsOf(r.id);
+                  return (
+                    <li key={r.id} className="card">
                       {row(r)}
-                      {versionsOf(r.id).map((v) => row(v, true))}
-                    </Fragment>
-                  ))}
-                </ul>
-              </>
+                      {versions.length > 0 && (
+                        <ul className="ml-4 border-t border-rule sm:ml-8">
+                          {versions.map((v) => (
+                            <li key={v.id} className="border-b border-rule last:border-b-0">
+                              {row(v, true)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
               <p className="mt-6 max-w-[70ch] text-[15px] text-muted">{t(COPY.savedHere)}</p>
             </section>
           )}
         </main>
+        {!sb.desktop && (
+          <nav
+            aria-label={t('Home menu')}
+            className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-rule bg-paper px-1 pt-1"
+          >
+            {TABS.map(([id, label]) => {
+              const Icon = NAV.find((n) => n.id === id)!.icon;
+              const on = id === view;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={on ? 'page' : undefined}
+                  onClick={() => run(id)}
+                  className={`flex min-h-12 min-w-0 flex-col items-center gap-0.5 rounded-md px-0.5 py-1 text-xs leading-tight ${on ? 'font-bold' : 'text-muted'}`}
+                >
+                  <span className={`rounded-full px-4 py-1 ${on ? 'bg-accent' : ''}`}>
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="line-clamp-2 w-full break-words">{t(label)}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
     </div>
   );
@@ -542,9 +581,9 @@ function TailorDialog({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost">
+        <Button size="sm" variant="ghost" className={QUIET}>
           <Layers />
-          {t('Tailor')}
+          <span className="max-w-full truncate">{t('Tailor')}</span>
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -571,7 +610,7 @@ function TailorDialog({
                   <button
                     type="button"
                     onClick={() => setRole(r)}
-                    className="min-h-10 pointer-coarse:min-h-11 rounded-sm border border-muted px-2.5 text-sm font-semibold hover:border-ink hover:bg-tint"
+                    className="min-h-10 pointer-coarse:min-h-11 rounded-full border border-field px-3 text-sm font-semibold hover:border-ink hover:bg-tint"
                   >
                     {r}
                   </button>

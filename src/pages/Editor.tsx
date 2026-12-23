@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Check, ClipboardCheck, FileText, Loader2, Monitor, Printer, Smartphone } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, ClipboardCheck, Eye, FileText, Loader2, Monitor, PencilLine, Printer, Smartphone } from 'lucide-react';
 import type { Colors, LinkItem, Profile, QuickStep, Resume, Section, StoredResume } from '@/model/types';
 import { blankSection } from '@/model/normalize';
 import { TEMPLATES, renderResume } from '@/render';
@@ -166,22 +166,22 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
 
   return (
     <div className="flex h-dvh flex-col bg-tint">
-      <header className="on-ink flex flex-wrap items-center gap-x-3 gap-y-2 bg-ink px-3 py-2 text-paper sm:px-5">
-        <Button variant="ghost" size="sm" className="text-paper hover:bg-ink-hover" onClick={onBack}><ArrowLeft />{t('My resumes')}</Button>
-        <div className="flex min-w-40 flex-1 items-center gap-2">
+      <header className="on-ink flex items-center gap-1.5 bg-ink px-2 py-2 text-paper sm:gap-3 sm:px-5">
+        <Button variant="ghost" size="sm" className="shrink-0 text-paper hover:bg-ink-hover max-sm:size-11 max-sm:px-0" onClick={onBack}><ArrowLeft /><span className="max-sm:sr-only">{t('My resumes')}</span></Button>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           <label htmlFor="resume-name" className="sr-only">{t('Name of this resume (only you see it)')}</label>
-          <Input id="resume-name" value={item.name} onChange={(e) => onChange({ name: e.target.value })} className="max-w-72 border-ink-hover bg-ink-hover font-bold text-paper" />
-          <p role="status" className={cn('flex shrink-0 items-center gap-1.5 text-sm', saveState === 'failed' ? 'font-bold text-accent' : 'text-on-ink-muted')}>
+          <Input id="resume-name" value={item.name} onChange={(e) => onChange({ name: e.target.value })} className="min-w-0 max-w-72 border-ink-hover bg-ink-hover font-bold text-paper sm:min-w-24" />
+          <p role="status" className={cn('flex min-w-0 items-center gap-1.5 text-sm md:shrink-0 [&_svg]:shrink-0', saveState === 'failed' ? 'font-bold text-accent' : 'text-on-ink-muted')}>
             {saveState === 'saved' ? <Check className="size-4" aria-hidden /> : saveState === 'saving' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <AlertTriangle className="size-4" aria-hidden />}
-            <span className={saveState === 'failed' ? undefined : 'sr-only sm:not-sr-only'}>{t(SAVE_TEXT[saveState])}</span>
+            <span className="sr-only md:not-sr-only md:truncate">{t(SAVE_TEXT[saveState])}</span>
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <LanguageSelect className="min-h-10 pointer-coarse:min-h-11 rounded-sm border border-ink-hover bg-ink-hover px-2 text-sm font-semibold text-paper" />
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <LanguageSelect compact className="min-h-10 pointer-coarse:min-h-11 max-w-36 rounded-md border border-rule bg-ink-hover px-2 text-sm font-semibold text-paper" />
           {quickStep ? (
-            <Button size="sm" variant="accent" className="border-accent" onClick={print}><Printer />{t('Save as PDF')}</Button>
+            <Button size="sm" variant="accent" className="max-sm:size-11 max-sm:px-0" onClick={print}><Printer /><span className="max-sm:sr-only">{t('Save as PDF')}</span></Button>
           ) : <>
-            <Button size="sm" className="border-paper text-paper hover:bg-paper hover:text-ink" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>
+            <Button size="sm" className="border-paper/40 bg-transparent text-paper hover:bg-paper hover:text-ink max-lg:hidden" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>
             <DownloadMenu formats={formats} />
           </>}
         </div>
@@ -203,28 +203,26 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
         ) : null}
       </Dialog>
       {saveState === 'failed' ? (
-        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-2 border-ink bg-accent px-3 py-2 font-semibold text-on-accent sm:px-5">
+        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-accent px-3 py-2 font-semibold text-on-accent sm:px-5">
           <p className="min-w-0 flex-1">{t('Your latest changes are not saved in this browser. Download a copy now so you do not lose your work.')}</p>
           <Button size="sm" variant="primary" onClick={download}>{t('Download a copy')}</Button>
         </div>
       ) : null}
 
-      {/* Small screens: switch between the form and the preview */}
-      <Tabs variant="underline" label={t('Edit or preview')} value={pane} onChange={setPane} className="lg:hidden"
-        items={[{ id: 'edit', label: t('Edit') }, { id: 'preview', label: t('Preview') }]} />
-
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[440px_minmax(0,1fr)]">
-        <div className={cn('min-h-0 overflow-y-auto border-r-2 border-ink bg-paper px-4 pb-16 pt-4', pane === 'preview' && 'hidden lg:block')}>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)]">
+        <div className={cn('min-h-0 overflow-y-auto bg-tint px-3 pb-10 pt-4 sm:px-4 lg:border-r lg:border-rule lg:pb-16', pane === 'preview' && 'hidden lg:block')}>
           {quickStep ? (
             <>
-              <nav aria-label={t('Build your resume')} className="flex flex-wrap gap-1.5">
-                {QUICK_STEPS.map((step) => (
-                  <Button key={step} size="sm" variant={step === quickStep ? 'primary' : 'ghost'} aria-current={step === quickStep ? 'step' : undefined} onClick={() => changeQuickStep(step)}>
-                    {t(step)}
-                  </Button>
+              <nav aria-label={t('Build your resume')} className="grid grid-cols-4 gap-2">
+                {QUICK_STEPS.map((step, i) => (
+                  <button key={step} type="button" aria-current={step === quickStep ? 'step' : undefined} onClick={() => changeQuickStep(step)}
+                    className={cn('flex min-h-11 min-w-0 flex-col gap-1.5 rounded-sm py-1 text-left text-xs sm:text-sm', step === quickStep ? 'font-bold' : 'font-semibold text-muted hover:text-ink')}>
+                    <span aria-hidden className={cn('h-1.5 w-full rounded-full', i < quickIndex ? 'bg-ink' : i === quickIndex ? 'bg-accent' : 'bg-rule')} />
+                    <span className="w-full [overflow-wrap:anywhere]">{t(step)}</span>
+                  </button>
                 ))}
               </nav>
-              <section className="mt-3 grid gap-3 rounded-sm border-2 border-ink p-3">
+              <section className="card mt-3 grid grid-cols-1 gap-3 p-4 sm:p-5">
                 <h2 ref={quickHeading} tabIndex={-1} className="text-lg font-semibold">{t(quickStep)}</h2>
                 {quickStep === 'Your details' ? contactFields : (
                   <>
@@ -239,11 +237,11 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
                 )}
               </section>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {quickIndex > 0 && <Button size="sm" onClick={() => changeQuickStep(QUICK_STEPS[quickIndex - 1])}>{t('Back')}</Button>}
-                {quickIndex < QUICK_STEPS.length - 1 ? <Button size="sm" variant="primary" onClick={() => changeQuickStep(QUICK_STEPS[quickIndex + 1])}>{t('Next')}</Button> : (
-                  <Button size="sm" onClick={onReview}>{t('Review')}</Button>
+                {quickIndex > 0 && <Button onClick={() => changeQuickStep(QUICK_STEPS[quickIndex - 1])}>{t('Back')}</Button>}
+                {quickIndex < QUICK_STEPS.length - 1 ? <Button variant="primary" className="max-sm:flex-1" onClick={() => changeQuickStep(QUICK_STEPS[quickIndex + 1])}>{t('Next')}</Button> : (
+                  <Button className="max-sm:flex-1" onClick={onReview}>{t('Review')}</Button>
                 )}
-                <Button size="sm" variant="ghost" onClick={() => {
+                <Button variant="ghost" className="text-muted max-sm:basis-full" onClick={() => {
                   onChange({ quickStep: null });
                   goTo(quickStep === 'Your details' ? 'details' : 'sections');
                 }}>{t('Open full editor')}</Button>
@@ -253,8 +251,8 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
           <p className="text-[15px] text-muted">{t('Fill in your details, then open a section to edit it. The preview updates as you type.')}</p>
 
           {hint ? (
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border-2 border-ink bg-tint p-3">
-              <p className="min-w-0 flex-1 text-[15px]"><span className="font-bold">{t('Next step')}: </span>{t(hint.message, hint.params)}</p>
+            <div className="card mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 border-l-accent p-3">
+              <p className="min-w-40 flex-1 text-[15px]"><span className="font-bold">{t('Next step')}: </span>{t(hint.message, hint.params)}</p>
               <Button size="sm" onClick={() => goTo(hint.target)}>{t(hint.action)}</Button>
             </div>
           ) : null}
@@ -291,15 +289,15 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
                 </div>
               ) : null}
               <Field label={t('Text beside the code')} hint={t('For example: Scan for my LinkedIn.')} value={p.qrLabel} onChange={(qrLabel) => setProfile({ qrLabel })} />
-              {p.qrUrl.length > 300 ? <p role="status" className="rounded-sm border-2 border-ink p-2.5 text-[15px] font-semibold">{t(COPY.qrTooLong)}</p> : null}
+              {p.qrUrl.length > 300 ? <p role="status" className="rounded-md border border-ink p-3 text-[15px] font-semibold">{t(COPY.qrTooLong)}</p> : null}
             </div>
           </Disclosure>
 
-          <section id="group-sections" className="mt-3 scroll-mt-3 rounded-sm border-2 border-ink bg-paper px-3 pb-3">
-            <h2 className="pt-3 text-lg font-semibold">{t('Sections')}</h2>
+          <section id="group-sections" className="mt-6 scroll-mt-3">
+            <h2 className="text-lg font-semibold">{t('Sections')}</h2>
             <p className="text-sm text-muted">{t('Open one to fill it in. Drag the handle to reorder.')}</p>
             {resume.sections.length === 0 ? <p className="py-4 text-muted">{t('No sections yet. Add the first one below.')}</p> : null}
-            <div className="mt-1">
+            <div>
               <Sortable ids={resume.sections.map((s) => s.id)} onMove={(from, to) => setSections(moved(resume.sections, from, to))}>
                 {resume.sections.map((s, index) => {
                   const what = t('{title} section', { title: s.title || t('untitled') });
@@ -327,14 +325,14 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
         </div>
 
         <div className={cn('flex min-h-0 flex-col', pane === 'edit' && 'hidden lg:flex')}>
-          {!quickStep && <fieldset className="flex items-center gap-2 border-b border-rule bg-paper px-4 py-1.5">
+          {!quickStep && <fieldset className="flex items-center gap-2 border-b border-rule bg-paper px-3 py-2 sm:px-4">
             <legend className="sr-only">{t('Template')}</legend>
-            <span className="text-sm font-bold" aria-hidden>{t('Template')}</span>
-            <div className="grid flex-1 grid-cols-3 gap-1 sm:max-w-md">
+            <span className="text-sm font-semibold max-sm:hidden" aria-hidden>{t('Template')}</span>
+            <div className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-lg bg-rule/70 p-1 sm:max-w-md">
               {TEMPLATES.map((tp) => {
                 const on = resume.style.template === tp.id;
                 return (
-                  <label key={tp.id} className={cn('flex min-h-10 pointer-coarse:min-h-11 cursor-pointer items-center justify-center rounded-sm border px-2 text-center text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', on ? 'border-2 border-ink bg-ink text-paper' : 'border-muted hover:bg-tint')}>
+                  <label key={tp.id} className={cn('flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-md px-1 text-center text-sm font-semibold transition-colors [overflow-wrap:anywhere] pointer-coarse:min-h-11 has-[:focus-visible]:outline has-[:focus-visible]:outline-3', on ? 'bg-ink text-paper' : 'text-muted hover:bg-paper hover:text-ink')}>
                     <input type="radio" name="template-quick" className="sr-only" checked={on} onChange={() => set({ style: { ...latest.get().style, template: tp.id } })} />
                     {t(tp.name)}
                   </label>
@@ -342,29 +340,35 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
               })}
             </div>
           </fieldset>}
-          <div className="hidden items-center justify-between gap-3 border-b border-rule bg-paper px-4 py-1.5 lg:flex">
-            <p className="text-sm text-muted">
-              {pageHeight && pages !== null ? (
-                <span className={cn('mr-2 rounded-sm border px-1.5 py-0.5 font-bold', pages > 2 ? 'border-ink bg-accent text-on-accent' : 'border-rule bg-tint text-ink')}>
-                  {pages > 2 ? t('About {n} pages: too long. Aim for one or two.', { n: pages }) : pages === 1 ? t('About 1 page') : t('About {n} pages', { n: pages })}
-                </span>
-              ) : null}
-              {pageHeight && !limit && pages !== null && pages > 1 ? (
-                <span className="mr-2 inline-flex gap-1">
-                  {pages > 2 ? <Button size="sm" onClick={() => set({ style: { ...resume.style, pages: 2 } })}>{t('Fit to 2 pages')}</Button> : null}
-                  <Button size="sm" onClick={() => set({ style: { ...resume.style, pages: 1 } })}>{t('Fit to 1 page')}</Button>
-                </span>
-              ) : null}
-              {pageHeight ? t('Estimate. Save as PDF shows the exact pages.') : t('Bold is a web layout; it prints as one tall page.')}
-            </p>
-            <div className="flex gap-1" role="group" aria-label={t('Preview size')}>
-              {pageHeight ? <Button size="sm" variant={pageView && !phone ? 'primary' : 'ghost'} aria-pressed={pageView && !phone} onClick={() => { setPageView(true); setPhone(false); }}><FileText />{t('Page view')}</Button> : null}
-              <Button size="sm" variant={!phone && !(pageView && pageHeight) ? 'primary' : 'ghost'} aria-pressed={!phone && !(pageView && !!pageHeight)} onClick={() => { setPageView(false); setPhone(false); }}><Monitor />{t('Desktop')}</Button>
-              <Button size="sm" variant={phone ? 'primary' : 'ghost'} aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone />{t('Phone')}</Button>
+          <div className="flex flex-wrap items-center gap-2 border-b border-rule bg-paper px-3 py-2 sm:px-4">
+            {pageHeight && pages !== null ? (
+              <p className={cn('rounded-full px-3 py-1 text-sm font-semibold', pages > 2 ? 'bg-accent text-on-accent' : 'bg-tint text-ink')}>
+                {pages > 2 ? t('About {n} pages: too long. Aim for one or two.', { n: pages }) : pages === 1 ? t('About 1 page') : t('About {n} pages', { n: pages })}
+              </p>
+            ) : null}
+            {pageHeight && !limit && pages !== null && pages > 1 ? (
+              <div className="flex flex-wrap gap-1">
+                {pages > 2 ? <Button size="sm" className="max-sm:px-2" onClick={() => set({ style: { ...resume.style, pages: 2 } })}>{t('Fit to 2 pages')}</Button> : null}
+                <Button size="sm" className="max-sm:px-2" onClick={() => set({ style: { ...resume.style, pages: 1 } })}>{t('Fit to 1 page')}</Button>
+              </div>
+            ) : null}
+            <p className={cn('text-sm text-muted lg:w-0 lg:min-w-36 lg:flex-1', pageHeight && 'max-lg:hidden')}>{pageHeight ? t('Estimate. Save as PDF shows the exact pages.') : t('Bold is a web layout; it prints as one tall page.')}</p>
+            <div className="ml-auto flex gap-1" role="group" aria-label={t('Preview size')}>
+              {pageHeight ? <Button size="sm" className="max-sm:min-w-11 max-sm:px-2" variant={pageView && !phone ? 'primary' : 'ghost'} aria-pressed={pageView && !phone} onClick={() => { setPageView(true); setPhone(false); }}><FileText /><span className="max-sm:sr-only">{t('Page view')}</span></Button> : null}
+              {/* A paged CV has nothing to show in a "desktop" view on a small screen */}
+              <Button size="sm" className={pageHeight ? 'max-lg:hidden' : 'max-sm:min-w-11 max-sm:px-2'} variant={!phone && !(pageView && pageHeight) ? 'primary' : 'ghost'} aria-pressed={!phone && !(pageView && !!pageHeight)} onClick={() => { setPageView(false); setPhone(false); }}><Monitor /><span className="max-sm:sr-only">{t('Desktop')}</span></Button>
+              <Button size="sm" className="max-sm:min-w-11 max-sm:px-2" variant={phone ? 'primary' : 'ghost'} aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone /><span className="max-sm:sr-only">{t('Phone')}</span></Button>
             </div>
           </div>
-          <div className={cn('flex min-h-0 flex-1 justify-center', pageView && pageHeight && !phone && 'bg-tint')}><Preview ref={preview} html={html} phone={phone} pageView={pageView} pageHeight={pageHeight} onMeasure={setPages} /></div>
+          <div className={cn('flex min-h-0 flex-1', pageView && pageHeight && !phone && 'bg-tint')}><Preview ref={preview} html={html} phone={phone} pageView={pageView} pageHeight={pageHeight} onMeasure={setPages} /></div>
         </div>
+      </div>
+
+      {/* Small screens: switch between the form and the preview from the bottom, within thumb reach */}
+      <div className="flex items-stretch gap-2 border-t border-rule bg-paper px-3 pt-2 pb-safe lg:hidden">
+        <Tabs variant="stack" label={t('Edit or preview')} value={pane} onChange={setPane} className="min-w-0 flex-1"
+          items={[{ id: 'edit', label: t('Edit'), icon: PencilLine }, { id: 'preview', label: t('Preview'), icon: Eye }]} />
+        {!quickStep && <Button className="h-auto max-w-[40%] flex-col gap-0.5 whitespace-normal px-3 text-center text-sm leading-tight" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>}
       </div>
     </div>
   );

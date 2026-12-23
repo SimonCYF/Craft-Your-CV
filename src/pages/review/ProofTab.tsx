@@ -16,8 +16,8 @@ export function ProofTab({
 }) {
   return (
     <div className="grid gap-4">
-      <div className="rounded-sm border-2 border-ink bg-paper p-5">
-        <h2 className="text-2xl font-bold tracking-tight">
+      <div className="card p-4 sm:p-5">
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
           {issues.length
             ? t('{n} things to look at', { n: issues.length })
             : t('No problems found')}
@@ -38,12 +38,12 @@ export function ProofTab({
       {PROOF_CATEGORIES.map((cat) => {
         const items = issues.filter((i) => i.category === cat);
         return (
-          <section key={cat} className="rounded-sm border-2 border-ink bg-paper p-5">
-            <h3 className="flex items-center gap-2 text-xl font-semibold">
+          <section key={cat} className="card p-4 sm:p-5">
+            <h3 className="flex items-center gap-2 text-lg font-semibold">
               {items.length ? (
-                <span className="rounded-sm bg-ink px-2 text-base text-paper">{items.length}</span>
+                <span className="rounded-full bg-ink px-2.5 text-sm text-paper">{items.length}</span>
               ) : (
-                <Check className="size-5 text-emerald-700" aria-label={t('Clear')} />
+                <Check className="size-5 text-good" aria-label={t('Clear')} />
               )}
               {t(cat)}
             </h3>
@@ -54,7 +54,7 @@ export function ProofTab({
                     <p>
                       <span
                         className={cn(
-                          'mr-2 rounded-sm px-1.5 py-0.5 text-xs font-bold uppercase',
+                          'mr-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold',
                           SEVERITY[i.severity].cls,
                         )}
                       >
@@ -63,7 +63,7 @@ export function ProofTab({
                       <span className="font-bold">{i.message}</span>
                     </p>
                     {(i.where || i.quote) && (
-                      <p className="mt-1 rounded-sm bg-tint px-2 py-1 text-muted">
+                      <p className="mt-1 rounded-md bg-tint px-3 py-1.5 wrap-anywhere text-muted">
                         {i.where && <span className="font-semibold">{i.where}</span>}
                         {i.where && i.quote ? ': ' : ''}
                         {i.quote && <em>“{i.quote}”</em>}

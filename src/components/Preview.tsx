@@ -1,9 +1,13 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
 
 export interface PreviewHandle { print: () => void }
 
 /** A4 at 96 dpi. The frame is this wide in page view so the sheet looks like the printed one. */
 export const A4_WIDTH = 794;
+
+/** How far to shrink the A4 sheet so its whole width fits the container (1 = no shrinking, also while the width is unknown or hidden). */
+export const fitScale = (width: number) => (width > 0 && width < A4_WIDTH ? width / A4_WIDTH : 1);
 
 interface Props {
   html: string;
@@ -24,6 +28,15 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
   const loaded = useRef<string | null>(null);
   const printPending = useRef(false);
   const paged = pageView && !phone && !!pageHeight;
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);   // 0 while hidden (the other pane on a phone)
+  const scale = paged ? fitScale(width) : 1;
+  useEffect(() => {
+    if (!box.current || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
 
   /* Redraw a moment after typing stops, and put the reader back where they were */
   useEffect(() => {
@@ -46,15 +59,21 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
   /** Measure the drawn page, report how many sheets it fills, and mark each break. */
   function measure() {
     try {
-      const d = frame.current?.contentDocument;
-      if (!d) return;
+      const f = frame.current;
+      const d = f?.contentDocument;
+      if (!f || !d) return;
       d.querySelectorAll('[data-page-guide]').forEach((n) => n.remove());
-      if (!pageHeight) { onMeasure?.(null); return; }
+      if (!paged || !pageHeight) { onMeasure?.(null); return; }   // a count taken at any other width would be wrong
+      if (typeof ResizeObserver !== 'undefined' && !f.offsetWidth) return;   // hidden: measured when shown
       const guide = getComputedStyle(document.documentElement).getPropertyValue('--color-guide').trim() || 'red';
       const sheet = getComputedStyle(document.documentElement).getPropertyValue('--color-sheet').trim() || 'white';
-      const n = Math.max(1, Math.ceil((d.documentElement.scrollHeight - 2) / pageHeight));
+      /* A document is never shorter than its frame, and a scaled frame is very tall: collapse it while reading the height */
+      const was = f.style.height;
+      f.style.height = '0';
+      const height = d.documentElement.scrollHeight;
+      f.style.height = was;
+      const n = Math.max(1, Math.ceil((height - 2) / pageHeight));
       onMeasure?.(n);
-      if (!paged) return;
       for (let k = 1; k < n; k++) {
         const line = d.createElement('div');
         line.setAttribute('data-page-guide', '');
@@ -69,10 +88,11 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
     } catch { /* frame not ready */ }
   }
 
-  /* Page view toggled or template changed without a redraw of the document */
-  useEffect(measure, [paged, pageHeight]);   // eslint-disable-line react-hooks/exhaustive-deps
+  /* Page view toggled, template changed or frame resized (or first shown) without a redraw of the document */
+  useEffect(measure, [paged, pageHeight, width]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
+    <div ref={box} className="relative min-w-0 flex-1 overflow-hidden">
     <iframe
       ref={frame}
       srcDoc={doc}
@@ -87,8 +107,11 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ html,
           frame.current?.contentWindow?.print();
         }
       }}
-      className={paged ? 'h-full border-0 bg-sheet shadow-[0_0_0_1px_var(--color-edge)]' : 'h-full border-0 bg-sheet'}
-      style={{ width: phone ? 390 : paged ? A4_WIDTH : '100%', maxWidth: '100%' }}
+      className={cn('h-full border-0 bg-sheet', paged && 'shadow-[0_0_0_1px_var(--color-edge)]', scale < 1 ? 'absolute left-0 top-0 origin-top-left' : 'mx-auto block')}
+      style={scale < 1
+        ? { width: A4_WIDTH, height: `${100 / scale}%`, transform: `scale(${scale})` }
+        : { width: phone ? 390 : paged ? A4_WIDTH : '100%', maxWidth: '100%' }}
     />
+    </div>
   );
 });

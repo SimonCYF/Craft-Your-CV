@@ -8,18 +8,18 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-export function DialogContent({ className, children, title, description, drawer, ...props }: Omit<DialogPrimitive.DialogContentProps, 'title'> & { title: string; description?: string; /** a panel that slides in from the left so the preview stays visible */ drawer?: boolean }) {
+export function DialogContent({ className, children, title, description, ...props }: Omit<DialogPrimitive.DialogContentProps, 'title'> & { title: string; description?: string }) {
   const t = useT();
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className={cn('fixed inset-0 z-50', drawer ? 'bg-scrim/25' : 'bg-scrim/60')} />
+      <DialogPrimitive.Overlay className="fade fixed inset-0 z-50 bg-scrim/60" />
       <DialogPrimitive.Content
-        className={cn('fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sm border-2 border-ink bg-paper p-6', drawer && 'left-0 top-0 h-dvh max-h-dvh w-[min(480px,100vw)] translate-x-0 translate-y-0 rounded-none border-y-0 border-l-0', className)}
+        className={cn('sheet fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-xl bg-paper p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-pop sm:inset-0 sm:m-auto sm:h-fit sm:w-[min(640px,calc(100vw-32px))] sm:rounded-xl sm:p-6', className)}
         {...props}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <DialogPrimitive.Title className="text-2xl font-bold tracking-tight">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="text-xl font-bold tracking-tight sm:text-2xl">{title}</DialogPrimitive.Title>
             {description ? <DialogPrimitive.Description className="mt-1 text-[15px] text-muted">{description}</DialogPrimitive.Description> : null}
           </div>
           <DialogPrimitive.Close className="grid size-10 shrink-0 place-items-center rounded-sm hover:bg-tint pointer-coarse:size-11" aria-label={t('Close')}>

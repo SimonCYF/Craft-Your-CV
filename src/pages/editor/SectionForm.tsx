@@ -82,7 +82,7 @@ export function SectionForm({ section: s, onChange, pick, quick, initialEntry }:
             <legend className="mb-1 text-[15px] font-semibold">{t('Level shown as dots')}</legend>
             <div className="flex flex-wrap gap-1.5">
               {[0, 1, 2, 3, 4, 5].map((n) => (
-                <label key={n} className={cn('flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm border px-2 text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', i.level === n ? 'border-2 border-ink bg-ink text-paper' : 'border-muted hover:bg-tint')}>
+                <label key={n} className={cn('flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md border px-2 text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', i.level === n ? 'border-ink bg-ink text-paper' : 'border-field hover:border-ink hover:bg-tint')}>
                   <input type="radio" className="sr-only" checked={i.level === n} onChange={() => set({ level: n })} />
                   {n === 0 ? t('None') : n}
                 </label>

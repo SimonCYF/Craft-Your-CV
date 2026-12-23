@@ -1,5 +1,6 @@
 import { Check, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/input';
 import type { Translate } from '@/i18n';
 import { aiAvailable } from '@/review/ai';
 import type { Suggestion } from '@/review/types';
@@ -14,7 +15,7 @@ function Marked({ s }: { s: Suggestion }) {
       <mark
         key={i}
         title={m.label}
-        className="rounded-sm bg-accent px-0.5 underline decoration-wavy decoration-on-accent/60 underline-offset-4"
+        className="rounded bg-accent px-0.5 underline decoration-wavy decoration-on-accent/60 underline-offset-4"
       >
         {s.original.slice(m.start, m.end)}
       </mark>,
@@ -50,8 +51,8 @@ export function FixTab({
 }) {
   if (!items.length) {
     return (
-      <div className="rounded-sm border-2 border-dashed border-ink bg-paper p-8">
-        <h2 className="text-2xl font-bold tracking-tight">{t('No weak lines found')}</h2>
+      <div className="card border-dashed border-field p-6 sm:p-8">
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{t('No weak lines found')}</h2>
         <p className="mt-2 max-w-[58ch] text-muted">
           {t(
             'Every bullet is specific, varied and measurable, or you have already worked through them. Check the other tabs for the rest.',
@@ -62,8 +63,8 @@ export function FixTab({
   }
   return (
     <div className="grid gap-4" aria-busy={aiBusy}>
-      <div className="rounded-sm border-2 border-ink bg-paper p-5">
-        <h2 className="text-2xl font-bold tracking-tight">
+      <div className="card p-4 sm:p-5">
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
           {t('{n} lines to improve', { n: items.length })}
         </h2>
         <p className="mt-1 text-muted">
@@ -76,6 +77,7 @@ export function FixTab({
             <Button
               variant="primary"
               size="sm"
+              className="whitespace-normal py-1"
               disabled={aiBusy}
               onClick={() => onAi(items.slice(0, 12))}
             >
@@ -111,12 +113,12 @@ export function FixTab({
         const open = /\[[^\]]*\]/.test(proposed);
         const same = proposed.trim() === s.original.trim() || !proposed.trim();
         return (
-          <article key={s.id} className="rounded-sm border-2 border-ink bg-paper p-5">
+          <article key={s.id} className="card p-4 sm:p-5">
             <ul className="flex flex-wrap gap-1.5">
               {s.issues.map((i) => (
                 <li
                   key={i}
-                  className="rounded-sm border border-ink bg-tint px-2 text-xs font-bold uppercase"
+                  className="rounded-full border border-rule bg-tint px-2.5 py-0.5 text-xs font-semibold"
                 >
                   {t(i)}
                 </li>
@@ -125,17 +127,17 @@ export function FixTab({
             <p className="mt-1 text-sm text-muted">{s.where}</p>
             <div className="mt-3 grid gap-4 md:grid-cols-2">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-wide text-muted">
+                <p className="text-sm font-semibold text-muted">
                   {t('Original')}
                 </p>
-                <p className="mt-1 rounded-sm bg-tint px-3 py-2 text-[15px] leading-relaxed">
+                <p className="mt-1 rounded-md bg-tint px-3 py-2 text-[15px] leading-relaxed">
                   <Marked s={s} />
                 </p>
               </div>
               <div>
                 <label
                   htmlFor={`fx-${s.id}`}
-                  className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-muted"
+                  className="flex items-center gap-1.5 text-sm font-semibold text-muted"
                 >
                   {aiText[s.id] && drafts[s.id] === undefined ? (
                     <Sparkles className="size-4" aria-hidden />
@@ -144,13 +146,13 @@ export function FixTab({
                     ? t('Improved by AI')
                     : t('Improved version')}
                 </label>
-                <textarea
+                <Textarea
                   id={`fx-${s.id}`}
                   rows={3}
                   value={proposed}
                   onChange={(e) => onDraft(s.id, e.target.value)}
                   placeholder={t('No automatic rewrite. Type your own version here.')}
-                  className="mt-1 w-full rounded-sm border-2 border-ink bg-paper p-2 text-[15px] leading-relaxed"
+                  className="mt-1 text-[15px] leading-relaxed"
                 />
                 {open && (
                   <p className="mt-1 text-sm text-muted">
@@ -159,7 +161,7 @@ export function FixTab({
                 )}
               </div>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
               <Button
                 variant="primary"
                 size="sm"

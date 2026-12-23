@@ -3,15 +3,15 @@ import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
-/* One button, four looks. Flat, 4px radius, no shadows. */
+/* One button, four looks. Flat, soft corners, no shadows. */
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border-2 font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-55 active:translate-y-px [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 active:translate-y-px [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         primary: 'border-ink bg-ink text-paper hover:bg-ink-hover hover:border-ink-hover',
-        accent: 'border-ink bg-accent text-on-accent hover:bg-accent-hover',
-        outline: 'border-ink bg-transparent text-ink hover:bg-ink hover:text-paper',
+        accent: 'border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover',
+        outline: 'border-field bg-paper text-ink hover:border-ink hover:bg-tint',
         ghost: 'border-transparent bg-transparent text-ink hover:bg-tint',
       },
       size: {

@@ -23,7 +23,7 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
       {TEMPLATES.map((tp) => {
         const on = resume.style.template === tp.id;
         return (
-          <label key={tp.id} className={cn('flex cursor-pointer items-start gap-3 rounded-sm border p-3', on ? 'border-2 border-ink bg-tint' : 'border-muted')}>
+          <label key={tp.id} className={cn('flex cursor-pointer items-start gap-3 rounded-md border p-3', on ? 'border-ink bg-tint ring-1 ring-ink' : 'border-rule hover:border-ink')}>
             <input type="radio" name="template" className="mt-1 size-5 accent-ink" checked={on} onChange={() => set({ style: { ...resume.style, template: tp.id } })} />
             <span><span className="block font-bold">{t(tp.name)}</span><span className="block text-sm text-muted">{t(tp.description)}</span></span>
           </label>
@@ -32,11 +32,11 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
     </fieldset>
     <fieldset>
       <legend className="mb-1 mt-2 text-[15px] font-bold">{t('Text size')}</legend>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-4">
         {SCALE_CHOICES.map((sc) => {
           const on = resume.style.scale === sc.id;
           return (
-            <label key={sc.id} className={cn('flex min-h-11 cursor-pointer items-center justify-center rounded-sm border px-1 text-center text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', on ? 'border-2 border-ink bg-ink text-paper' : 'border-muted hover:bg-tint')}>
+            <label key={sc.id} className={cn('flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-1 text-center text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', on ? 'border-ink bg-ink text-paper' : 'border-field hover:border-ink hover:bg-tint')}>
               <input type="radio" name="scale" className="sr-only" checked={on} onChange={() => set({ style: { ...resume.style, scale: sc.id } })} />
               {t(sc.name)}
             </label>
@@ -50,7 +50,7 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
         {PAGE_CHOICES.map((pc) => {
           const on = limit === pc.id;
           return (
-            <label key={pc.id} className={cn('flex min-h-11 items-center justify-center rounded-sm border px-1 text-center text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', !pageHeight ? 'cursor-not-allowed opacity-50' : 'cursor-pointer', on ? 'border-2 border-ink bg-ink text-paper' : 'border-muted hover:bg-tint')}>
+            <label key={pc.id} className={cn('flex min-h-11 items-center justify-center rounded-md border px-1 text-center text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-3', !pageHeight ? 'cursor-not-allowed opacity-50' : 'cursor-pointer', on ? 'border-ink bg-ink text-paper' : 'border-field hover:border-ink hover:bg-tint')}>
               <input type="radio" name="pages" className="sr-only" disabled={!pageHeight} checked={on} onChange={() => set({ style: { ...resume.style, pages: pc.id } })} />
               {t(pc.name)}
             </label>
@@ -69,11 +69,11 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
     <div className="grid grid-cols-2 gap-2">
       {COLOUR_PRESETS.map((preset) => (
         <button key={preset.label} type="button" onClick={() => setColors({ main: preset.main, accent: preset.accent, soft: preset.soft })}
-          className="flex min-h-12 items-center gap-2.5 rounded-sm border border-muted bg-paper px-2.5 py-1.5 text-left text-sm font-semibold hover:border-ink hover:bg-tint">
-          <span className="flex h-7 w-11 shrink-0 overflow-hidden rounded-sm border border-ink" aria-hidden="true">
+          className="flex min-h-12 items-center gap-2.5 rounded-md border border-rule bg-paper px-2.5 py-1.5 text-left text-sm font-semibold hover:border-ink hover:bg-tint">
+          <span className="flex h-7 w-11 shrink-0 overflow-hidden rounded-sm border border-field" aria-hidden="true">
             <i className="flex-1" style={{ background: preset.main }} /><i className="flex-1" style={{ background: preset.accent }} /><i className="flex-1" style={{ background: preset.soft }} />
           </span>
-          {t(preset.label)}
+          <span className="min-w-0 [overflow-wrap:anywhere]">{t(preset.label)}</span>
         </button>
       ))}
     </div>
@@ -81,11 +81,11 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
     <ColourPicker label={t('Main colour')} hint={t('The large coloured areas and the headings.')} value={c.main} onChange={(main) => setColors({ main })} />
     <ColourPicker label={t('Highlight colour')} hint={t('Buttons, underlines and small accents.')} value={c.accent} onChange={(accent) => setColors({ accent })} />
     <ColourPicker label={t('Soft background')} hint={t('Lightly tinted areas behind the content.')} value={c.soft} onChange={(soft) => setColors({ soft })} />
-    {contrast(c.accent, c.main) < 3 ? <p role="status" className="rounded-sm border-2 border-ink p-2.5 text-[15px] font-semibold">{t(COPY.lowContrast)}</p> : null}
+    {contrast(c.accent, c.main) < 3 ? <p role="status" className="rounded-md border border-ink p-3 text-[15px] font-semibold">{t(COPY.lowContrast)}</p> : null}
     <div className="grid gap-1">
       <Label htmlFor="resume-lang">{t('Language of the downloaded resume')}</Label>
       <p className="text-sm text-muted">{t('Sets the fixed words in the file, such as “Contact” and “Save as PDF”. Your own text stays as you typed it.')}</p>
-      <select id="resume-lang" value={resume.style.lang} onChange={(e) => set({ style: { ...resume.style, lang: e.target.value } })} className="min-h-11 w-full rounded-sm border border-muted bg-paper px-3 text-base">
+      <select id="resume-lang" value={resume.style.lang} onChange={(e) => set({ style: { ...resume.style, lang: e.target.value } })} className="min-h-11 w-full rounded-md border border-field bg-paper px-3 text-base">
         {LOCALES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>
     </div>
@@ -98,7 +98,7 @@ function ColourPicker({ label, hint, value, onChange }: { label: string; hint: s
   const id = 'colour-' + label.replace(/\s+/g, '-').toLowerCase();
   return (
     <div className="grid grid-cols-[56px_1fr] items-center gap-x-3">
-      <input id={id} type="color" value={value} onChange={(e) => onChange(e.target.value)} className="row-span-2 h-12 w-14 cursor-pointer rounded-sm border border-muted bg-paper p-0.5" />
+      <input id={id} type="color" value={value} onChange={(e) => onChange(e.target.value)} className="row-span-2 h-12 w-14 cursor-pointer rounded-md border border-field bg-paper p-0.5" />
       <Label htmlFor={id}>{label}</Label>
       <p className="text-sm text-muted">{hint}</p>
     </div>
