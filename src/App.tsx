@@ -9,6 +9,7 @@ import { useT } from '@/i18n';
 import Home from '@/pages/Home';
 import Editor from '@/pages/Editor';
 import Review from '@/pages/Review';
+import type { View } from '@/components/AppShell';
 
 export type SaveState = 'saved' | 'saving' | 'failed';
 
@@ -21,6 +22,8 @@ function Shell() {
   const [list, setList] = useState<StoredResume[] | null>(null); // null while loading
   const [openId, setOpenId] = useState<string | null>(routeId());
   const [reviewId, setReviewId] = useState<string | null>(reviewRoute());
+  /* The Home view asked for from another page; null = Home decides */
+  const [homeView, setHomeView] = useState<View | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const loaded = useRef(false);
   const tRef = useRef(t);
@@ -37,6 +40,7 @@ function Shell() {
     const onHash = () => {
       setOpenId(routeId());
       setReviewId(reviewRoute());
+      if (routeId() || reviewRoute() !== null) setHomeView(null);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -90,7 +94,7 @@ function Shell() {
   if (list === null) return <p className="p-8 text-muted">{t('Loading your resumes…')}</p>;
 
   if (reviewId !== null) {
-    return <Review key={reviewId} list={list} initialId={reviewId || null} onBack={() => go(null)} onCreate={create} onUpdate={update} onEdit={go} />;
+    return <Review key={reviewId} list={list} initialId={reviewId || null} onNavigate={(view) => { setHomeView(view); go(null); }} onCreate={create} onUpdate={update} onEdit={go} />;
   }
 
   const current = openId ? list.find((r) => r.id === openId) : undefined;
@@ -130,7 +134,7 @@ function Shell() {
       initialEntry={Number(editTarget.get('entry'))}
     />
   ) : (
-    <Home list={list} onCreate={create} onOpen={go} onRemove={remove} onReview={goReview} />
+    <Home list={list} onCreate={create} onOpen={go} onRemove={remove} onReview={goReview} initialView={homeView} />
   );
 }
 

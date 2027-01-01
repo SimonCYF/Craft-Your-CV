@@ -6,11 +6,11 @@ import { cn } from '@/lib/utils';
 export type Source = 'saved' | 'upload' | 'paste';
 export type Tab = 'score' | 'fix' | 'scan' | 'proof';
 export type Step = 1 | 2 | 3 | 4;
-export const STEPS_R: { name: string; hint: string }[] = [
-  { name: 'Upload resume', hint: 'Choose, upload or paste' },
-  { name: 'Review', hint: 'Score, fix, recruiter scan' },
-  { name: 'Job match', hint: 'Compare with an advert' },
-  { name: 'Cover letter', hint: 'Draft from your resume' },
+export const STEPS_R: { name: string }[] = [
+  { name: 'Upload resume' },
+  { name: 'Review' },
+  { name: 'Job match' },
+  { name: 'Cover letter' },
 ];
 
 export const bandClass = (n: number) =>
@@ -68,8 +68,8 @@ export const jumpFor = (categories: CategoryScore[], label: string): JumpTo =>
   JUMP[categories.find((c) => c.label === label)?.id ?? 'impact'];
 
 /** Round gauge for a 0–100 value. The number inside is the accessible text; the ring is decoration. */
-export const ScoreRing = ({ value, children }: { value: number; children: React.ReactNode }) => (
-  <div className="relative grid size-20 shrink-0 place-items-center sm:size-24">
+export const ScoreRing = ({ value, children, className }: { value: number; children: React.ReactNode; className?: string }) => (
+  <div className={cn('relative grid size-20 shrink-0 place-items-center sm:size-24', className)}>
     <svg aria-hidden viewBox="0 0 36 36" fill="none" strokeWidth="3" className="absolute inset-0 size-full -rotate-90">
       <circle cx="18" cy="18" r="16" className="stroke-rule" />
       {value > 0 && (

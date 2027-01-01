@@ -13,13 +13,13 @@ import { useToast } from '@/lib/toast';
 
 /* The form pieces the editor is built from: a labelled field, a collapsible panel, lists you can drag into order. */
 
-export function Field({ label, value, onChange, hint, placeholder, multiline, rows = 3, type = 'text' }: {
-  label: string; value: string; onChange: (v: string) => void; hint?: string; /** grey example text; never saved */ placeholder?: string; multiline?: boolean; rows?: number; type?: string;
+export function Field({ label, value, onChange, hint, placeholder, multiline, rows = 3, type = 'text', className }: {
+  label: string; value: string; onChange: (v: string) => void; hint?: string; /** grey example text; never saved */ placeholder?: string; multiline?: boolean; rows?: number; type?: string; className?: string;
 }) {
   const id = useId();
   const describedBy = hint ? id + '-h' : undefined;
   return (
-    <div className="grid gap-1">
+    <div className={cn('grid gap-1', className)}>
       <Label htmlFor={id}>{label}</Label>
       {hint ? <p id={id + '-h'} className="text-sm text-muted">{hint}</p> : null}
       {multiline
@@ -27,6 +27,11 @@ export function Field({ label, value, onChange, hint, placeholder, multiline, ro
         : <Input id={id} type={type} autoComplete="off" placeholder={placeholder} value={value} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />}
     </div>
   );
+}
+
+/** Short fields that belong together: side by side when there is room, inputs lined up even if only one has a hint. */
+export function Pair({ children }: { children: ReactNode }) {
+  return <div className="@container"><div className="grid grid-cols-1 items-end gap-3.5 @[22rem]:grid-cols-2">{children}</div></div>;
 }
 
 /* ---------- Drag to reorder ---------- */
@@ -122,11 +127,11 @@ export function Disclosure({ title, summary, count, children, open, onOpenChange
   const id = useId();
   const isOpen = alwaysOpen || !!open;
   return (
-    <section id={anchor} className={cn('card mt-3 scroll-mt-3', !alwaysOpen && isOpen && 'border-ink')}>
+    <section id={anchor} className={cn('card mt-4 scroll-mt-3', !alwaysOpen && isOpen && 'border-ink')}>
       {alwaysOpen ? (
-        <h2 className="px-4 pt-4 text-lg font-semibold">{title}</h2>
+        <h2 className="px-4 pt-4 text-lg font-semibold sm:px-5 sm:pt-5">{title}</h2>
       ) : (
-        <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpenChange?.(!isOpen)} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-2 text-left hover:bg-tint">
+        <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpenChange?.(!isOpen)} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-2 text-left hover:bg-tint sm:px-5">
           <ChevronDown className={cn('size-5 shrink-0 text-muted transition-transform', isOpen && 'rotate-180')} aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-lg font-semibold">{title}</span>
@@ -135,7 +140,7 @@ export function Disclosure({ title, summary, count, children, open, onOpenChange
           {count !== undefined ? <span className="rounded-full bg-tint px-2.5 text-sm font-semibold">{count}</span> : null}
         </button>
       )}
-      <div id={id} hidden={!isOpen} className={cn('px-4 pb-4', !alwaysOpen && 'border-t border-rule')}>{isOpen ? children : null}</div>
+      <div id={id} hidden={!isOpen} className={cn('px-4 pb-4 sm:px-5 sm:pb-5', !alwaysOpen && 'border-t border-rule')}>{isOpen ? children : null}</div>
     </section>
   );
 }

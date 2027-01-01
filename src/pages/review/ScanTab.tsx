@@ -11,8 +11,8 @@ const LEVEL: Record<string, { label: string; cls: string }> = {
 };
 
 export function ScanTab({ t, scan }: { t: Translate; scan: ScanReport }) {
-  const list = (title: string, xs: string[], empty: string) => (
-    <section className="card p-4 sm:p-5">
+  const list = (title: string, xs: string[], empty: string, className?: string) => (
+    <section className={cn('card p-4 sm:p-5', className)}>
       <h3 className="text-lg font-semibold">{title}</h3>
       {xs.length ? (
         <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-[15px]">
@@ -49,68 +49,76 @@ export function ScanTab({ t, scan }: { t: Translate; scan: ScanReport }) {
         </div>
       </div>
 
-      <section className="card p-4 sm:p-5">
-        <h3 className="text-lg font-semibold">{t('What a recruiter sees, in order')}</h3>
-        <ol className="mt-3 grid gap-4">
-          {scan.stops.map((s) => (
-            <li key={s.order} className="grid gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="grid size-7 place-items-center rounded-full bg-ink font-bold text-paper">
-                  {s.order}
-                </span>
-                <span className="font-bold">{t(s.area)}</span>
-                <span
-                  className={cn(
-                    'rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                    LEVEL[s.level].cls,
-                  )}
-                >
-                  {t(LEVEL[s.level].label)}
-                </span>
-                <span className="ml-auto text-sm text-muted">{s.seconds}s</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-rule" aria-hidden>
-                <div
-                  className="h-full rounded-full bg-ink"
-                  style={{ width: `${Math.min(100, (s.seconds / 2) * 100)}%` }}
-                />
-              </div>
-              <p className="rounded-md bg-tint px-3 py-2 text-[15px] italic">{s.saw}</p>
-              <p className="text-[15px] text-muted">{t(s.note)}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+        <div className="grid min-w-0 content-start gap-4">
+          <section className="card p-4 sm:p-5">
+            <h3 className="text-lg font-semibold">{t('What a recruiter sees, in order')}</h3>
+            <ol className="mt-3">
+              {scan.stops.map((s) => (
+                <li key={s.order} className="group flex gap-3">
+                  <div className="flex flex-col items-center">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink font-bold text-paper">
+                      {s.order}
+                    </span>
+                    <span aria-hidden className="w-px flex-1 bg-field group-last:hidden" />
+                  </div>
+                  <div className="grid min-w-0 flex-1 content-start gap-1 pb-4 group-last:pb-0">
+                    <div className="flex min-h-7 flex-wrap items-center gap-2">
+                      <span className="font-bold">{t(s.area)}</span>
+                      <span
+                        className={cn(
+                          'rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                          LEVEL[s.level].cls,
+                        )}
+                      >
+                        {t(LEVEL[s.level].label)}
+                      </span>
+                      <span className="ml-auto text-sm text-muted">{s.seconds}s</span>
+                    </div>
+                    <div className="h-1 overflow-hidden rounded-full bg-rule" aria-hidden>
+                      <div
+                        className="h-full rounded-full bg-ink"
+                        style={{ width: `${Math.min(100, (s.seconds / 2) * 100)}%` }}
+                      />
+                    </div>
+                    <p className="text-[15px] italic wrap-anywhere">{s.saw}</p>
+                    <p className="text-sm text-muted">{t(s.note)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {list(
-          t('Strengths they notice'),
-          scan.strengths,
-          t('Nothing stands out yet. Start with the tips below.'),
-        )}
-        {list(t('Weak spots'), scan.weaknesses, t('No weak spots in the first scan.'))}
+          <section className="card p-4 sm:p-5">
+            <h3 className="text-lg font-semibold">{t('Easily overlooked')}</h3>
+            <p className="mt-1 text-[15px] text-muted">
+              {t('Good content that sits outside the scan path, so it is likely to be missed.')}
+            </p>
+            {scan.overlooked.length ? (
+              <ul className="mt-3 grid gap-3">
+                {scan.overlooked.map((o, i) => (
+                  <li key={i} className="rounded-md bg-tint px-3 py-2 text-[15px] wrap-anywhere">
+                    <p className="italic">“{o.text}”</p>
+                    <p className="text-muted">{t(o.why)}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-[15px] text-muted">{t('Nothing important is hidden.')}</p>
+            )}
+          </section>
+        </div>
+
+        <div className="grid min-w-0 content-start gap-4 md:grid-cols-2 xl:grid-cols-1">
+          {list(
+            t('Strengths they notice'),
+            scan.strengths,
+            t('Nothing stands out yet. Start with the tips below.'),
+          )}
+          {list(t('Weak spots'), scan.weaknesses, t('No weak spots in the first scan.'))}
+          {list(t('Make it easier to scan'), scan.tips, t('No changes needed.'), 'md:col-span-2 xl:col-span-1')}
+        </div>
       </div>
-
-      <section className="card p-4 sm:p-5">
-        <h3 className="text-lg font-semibold">{t('Easily overlooked')}</h3>
-        <p className="mt-1 text-[15px] text-muted">
-          {t('Good content that sits outside the scan path, so it is likely to be missed.')}
-        </p>
-        {scan.overlooked.length ? (
-          <ul className="mt-3 grid gap-3">
-            {scan.overlooked.map((o, i) => (
-              <li key={i} className="rounded-md bg-tint px-3 py-2 text-[15px]">
-                <p className="italic">“{o.text}”</p>
-                <p className="text-muted">{t(o.why)}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-[15px] text-muted">{t('Nothing important is hidden.')}</p>
-        )}
-      </section>
-
-      {list(t('Make it easier to scan'), scan.tips, t('No changes needed.'))}
     </div>
   );
 }

@@ -1,22 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ChevronRight,
-  ClipboardCheck,
-  Copy,
-  Download,
-  FolderOpen,
-  Layers,
-  LayoutDashboard,
-  LayoutTemplate,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { ClipboardCheck, Copy, Download, Layers, Plus, Trash2 } from 'lucide-react';
 import type { Resume, StoredResume, TemplateId } from '@/model/types';
 import { exampleResume } from '@/model/presets';
-import { NotAResumeError, readResumeFile } from '@/model/normalize';
 import { TEMPLATES } from '@/render';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
@@ -26,9 +11,8 @@ import { TemplateThumb } from '@/components/TemplateThumb';
 import { useToast } from '@/lib/toast';
 import { downloadResume } from '@/lib/files';
 import { COPY } from '@/copy';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { useSidebar } from '@/components/useSidebar';
-import { LanguageSelect, useI18n, type Translate } from '@/i18n';
+import { AppShell, type View } from '@/components/AppShell';
+import { useI18n, type Translate } from '@/i18n';
 
 interface Props {
   list: StoredResume[];
@@ -41,12 +25,12 @@ interface Props {
   onOpen: (id: string) => void;
   onRemove: (id: string) => void;
   onReview: (id?: string) => void;
+  initialView?: View | null;
 }
 
 const when = (ms: number, tag: string) =>
   new Date(ms).toLocaleString(tag, { dateStyle: 'medium', timeStyle: 'short' });
 
-type View = 'overview' | 'templates' | 'mine';
 const STEPS: { name: string; text: string; go: 'templates' | 'review' }[] = [
   {
     name: 'Craft',
@@ -65,23 +49,15 @@ const STEPS: { name: string; text: string; go: 'templates' | 'review' }[] = [
   },
   { name: 'Apply', text: 'Match it to a job advert and write the cover letter.', go: 'review' },
 ];
-const TABS = [
-  ['overview', 'Home'],
-  ['templates', 'Craft'],
-  ['mine', 'My resumes'],
-  ['review', 'Review'],
-] as const;
 /* Secondary resume actions: icon over a small label on phones, one quiet line from sm up */
-const QUIET = 'min-w-0 flex-col gap-1 px-0 py-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm';
+const QUIET = 'min-w-0 flex-col gap-1 px-0 py-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm lg:max-xl:min-w-11 lg:max-xl:px-2';
+/* Labels give way to icons where a one-line row has no room for them */
+const QUIET_LABEL = 'max-w-full truncate lg:max-xl:sr-only';
 const ROLE_IDEAS = ['Software Engineer', 'Business Analyst', 'IT Support', 'Project Manager'];
 
-export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }: Props) {
+export default function Home({ list: all, onCreate, onOpen, onRemove, onReview, initialView }: Props) {
   const say = useToast();
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const panelToggleRef = useRef<HTMLButtonElement>(null);
-  const sb = useSidebar(toggleRef, panelToggleRef);
   const { t, tag } = useI18n();
-  const fileInput = useRef<HTMLInputElement>(null);
   /* Deleted resumes stay in storage until the Undo toast has expired */
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const pending = useRef(new Map<string, number>());
@@ -134,7 +110,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
       },
     });
   }
-  const [view, setView] = useState<View>(list.length ? 'mine' : 'overview');
+  const [view, setView] = useState<View>(initialView ?? (list.length ? 'mine' : 'overview'));
   const examples = useMemo(
     () =>
       Object.fromEntries(TEMPLATES.map((t) => [t.id, exampleResume(t.id)])) as Record<
@@ -149,29 +125,10 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
   const roots = list.filter((r) => !r.masterId || !ids.has(r.masterId));
   const versionsOf = (id: string) => list.filter((r) => r.masterId === id);
 
-  async function upload(file: File | undefined) {
-    if (!file) return;
-    try {
-      const resume = await readResumeFile(file);
-      onCreate(resume, resume.profile.fullName || file.name.replace(/\.(html?|json)$/i, ''), true);
-      say(t(COPY.uploadDone));
-    } catch (err) {
-      say(
-        t(
-          err instanceof NotAResumeError
-            ? COPY.uploadFailed
-            : 'The file could not be opened. Try again.',
-        ),
-      );
-    } finally {
-      if (fileInput.current) fileInput.current.value = '';
-    }
-  }
-
   const row = (r: StoredResume, version?: boolean) => (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 p-4 sm:p-5">
-      <TemplateThumb resume={r.resume} width={sb.desktop ? 64 : 56} />
-      <div className="min-w-0">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 p-4 sm:p-5 lg:flex lg:gap-4">
+      <TemplateThumb resume={r.resume} width={version ? 48 : 64} />
+      <div className="min-w-0 lg:min-w-32 lg:flex-1">
         <p className="line-clamp-2 break-words text-lg font-semibold">{r.name || t('Untitled resume')}</p>
         <p className="break-words text-sm text-muted">
           {version && r.target ? (
@@ -188,37 +145,27 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
           })}
         </p>
       </div>
-      <div className="col-span-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <Button
-          variant="primary"
-          size="sm"
-          className="min-w-0 whitespace-normal"
-          onClick={() => onOpen(r.id)}
-        >
-          {t('Edit')}
-        </Button>
-        <Button size="sm" className="min-w-0 whitespace-normal" onClick={() => onReview(r.id)}>
-          <ClipboardCheck />
-          {t('Review')}
-        </Button>
-        <div className="col-span-2 grid auto-cols-fr grid-flow-col sm:ml-auto sm:gap-1 sm:flex sm:flex-wrap">
+      <div className="col-span-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center lg:justify-end">
+        <div className="col-span-2 grid auto-cols-fr grid-flow-col max-lg:order-last sm:ml-auto sm:flex sm:flex-wrap sm:gap-1 lg:ml-0">
           {!version && <TailorDialog t={t} master={r} onCreate={onCreate} onReview={onReview} />}
           <Button
             size="sm"
             variant="ghost"
             className={QUIET}
+            title={t('Download')}
             onClick={() => {
               downloadResume(r.resume, r.name);
               say(t(COPY.downloadDone));
             }}
           >
             <Download />
-            <span className="max-w-full truncate">{t('Download')}</span>
+            <span className={QUIET_LABEL}>{t('Download')}</span>
           </Button>
           <Button
             size="sm"
             variant="ghost"
             className={QUIET}
+            title={t('Duplicate')}
             onClick={() =>
               onCreate(
                 structuredClone(r.resume),
@@ -229,13 +176,31 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
             }
           >
             <Copy />
-            <span className="max-w-full truncate">{t('Duplicate')}</span>
+            <span className={QUIET_LABEL}>{t('Duplicate')}</span>
           </Button>
-          <Button size="sm" variant="ghost" className={QUIET} onClick={() => softDelete(r)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className={QUIET}
+            title={t('Delete')}
+            onClick={() => softDelete(r)}
+          >
             <Trash2 />
-            <span className="max-w-full truncate">{t('Delete')}</span>
+            <span className={QUIET_LABEL}>{t('Delete')}</span>
           </Button>
         </div>
+        <Button size="sm" className="min-w-0 whitespace-normal" onClick={() => onReview(r.id)}>
+          <ClipboardCheck />
+          {t('Review')}
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          className="min-w-0 whitespace-normal max-lg:order-first"
+          onClick={() => onOpen(r.id)}
+        >
+          {t('Edit')}
+        </Button>
       </div>
     </div>
   );
@@ -244,192 +209,22 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
     setView(v);
     window.scrollTo(0, 0);
   };
-  const crumb =
-    view === 'overview' ? 'Home' : view === 'templates' ? 'Craft a resume' : 'My resumes';
-  const NAV: {
-    id: View | 'review' | 'upload';
-    icon: typeof LayoutDashboard;
-    label: string;
-    hint: string;
-  }[] = [
-    { id: 'overview', icon: LayoutDashboard, label: 'Home', hint: 'Start here' },
-    {
-      id: 'templates',
-      icon: LayoutTemplate,
-      label: 'Craft a resume',
-      hint: 'Upload, paste or start fresh',
-    },
-    {
-      id: 'mine',
-      icon: FolderOpen,
-      label: 'My resumes',
-      hint: list.length ? `${list.length} saved` : 'Nothing saved yet',
-    },
-    {
-      id: 'review',
-      icon: ClipboardCheck,
-      label: 'Review a resume',
-      hint: 'Score, fix, match a job',
-    },
-    { id: 'upload', icon: Upload, label: 'Upload to edit', hint: 'Open a file you downloaded' },
-  ];
-  const run = (id: (typeof NAV)[number]['id']) => {
-    if (id === 'review') onReview();
-    else if (id === 'upload') fileInput.current?.click();
-    else goto(id);
-    if (sb.panelOpen) sb.close();
-  };
-
   return (
-    <div
-      className={`min-h-screen bg-tint lg:grid motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-200 ${sb.rail ? 'lg:grid-cols-[64px_minmax(0,1fr)]' : 'lg:grid-cols-[272px_minmax(0,1fr)]'}`}
+    <AppShell
+      current={view}
+      savedCount={list.length}
+      onNavigate={(to) => (to === 'review' ? onReview() : goto(to))}
     >
-      {!sb.desktop && (
-        <div className="on-ink flex items-center gap-3 bg-ink px-2 py-1 text-paper">
-          <button
-            ref={toggleRef}
-            type="button"
-            aria-label={t('Expand sidebar')}
-            aria-expanded={sb.panelOpen}
-            aria-controls="home-sidebar"
-            onClick={sb.open}
-            className="inline-flex size-11 items-center justify-center rounded-md hover:bg-ink-hover"
-          >
-            <Menu className="size-5" aria-hidden />
-          </button>
-          <p className="text-lg font-extrabold">
-            <span className="text-accent">CV</span> {COPY.appName}
-          </p>
-        </div>
-      )}
-      {sb.panelOpen && (
-        <div
-          data-testid="sidebar-scrim"
-          aria-hidden
-          className="fixed inset-0 z-30 bg-scrim/60 lg:hidden"
-          onClick={sb.close}
-        />
-      )}
-      <aside
-        id="home-sidebar"
-        className={`on-ink overflow-hidden bg-ink text-paper lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${sb.panelOpen ? 'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:flex max-lg:w-72 max-lg:max-w-[85vw] max-lg:flex-col max-lg:overflow-y-auto' : 'max-lg:hidden'}`}
-        aria-label={t('Home menu')}
-      >
-        <div
-          className={`flex items-center justify-between gap-2 px-3 pt-4 ${sb.rail ? 'lg:flex-col lg:px-2' : 'lg:px-4 lg:pt-5'}`}
-        >
-          <p className="text-lg font-extrabold">
-            <span className="text-accent">CV</span>
-            <span className={sb.rail ? 'hidden' : ''}> {COPY.appName}</span>
-          </p>
-          <button
-            ref={panelToggleRef}
-            type="button"
-            aria-label={t(sb.rail ? 'Expand sidebar' : 'Collapse sidebar')}
-            aria-expanded={sb.desktop ? !sb.collapsed : true}
-            aria-controls="home-sidebar"
-            onClick={() => (sb.desktop ? sb.setCollapsed(!sb.collapsed) : sb.close())}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-ink-hover"
-          >
-            {sb.rail ? (
-              <PanelLeftOpen className="size-5" aria-hidden />
-            ) : (
-              <PanelLeftClose className="size-5" aria-hidden />
-            )}
-          </button>
-        </div>
-        <nav
-          className={`flex flex-col gap-1 px-3 py-3 lg:mt-2 lg:flex-1 ${sb.rail ? 'lg:px-2' : ''}`}
-        >
-          {NAV.map((n) => {
-            const on = n.id === view;
-            const label = t(n.label);
-            return (
-              <button
-                key={n.id}
-                type="button"
-                aria-current={on ? 'page' : undefined}
-                aria-label={sb.rail ? label : undefined}
-                title={sb.rail ? label : undefined}
-                onClick={() => run(n.id)}
-                className={`flex min-h-12 shrink-0 items-center gap-3 rounded-md px-3 text-left transition-colors duration-150 ${sb.rail ? 'justify-center px-0' : ''} ${on ? 'bg-accent text-on-accent' : 'hover:bg-ink-hover'}`}
-              >
-                <n.icon className="size-5 shrink-0" aria-hidden />
-                <span className={`min-w-0 ${sb.rail ? 'hidden' : ''}`}>
-                  <span className="block font-bold">{label}</span>
-                  <span
-                    className={`truncate text-sm block ${on ? 'text-on-accent' : 'text-on-ink-muted'}`}
-                  >
-                    {n.id === 'mine' && list.length
-                      ? t('{n} saved', { n: list.length })
-                      : t(n.hint)}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-        <div className={`px-3 pb-4 pt-2 lg:px-4 ${sb.rail ? 'hidden' : ''}`}>
-          <LanguageSelect className="min-h-11 w-full rounded-md border border-paper/30 bg-ink px-2 text-[15px] font-semibold text-paper" />
-          <ThemeToggle className="mt-2 w-full" />
-        </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".html,.htm,.json,text/html,application/json"
-          className="sr-only"
-          aria-label={t('Upload a resume file')}
-          onChange={(e) => upload(e.target.files?.[0])}
-        />
-        <div className={`px-5 pb-5 text-sm text-on-ink-muted ${sb.rail ? 'hidden' : ''}`}>
-          <p>{t('No sign-up. No tracking. Your data stays on your device.')}</p>
-          <p className="mt-2">
-            {t('Need help?')}{' '}
-            <a className="underline" href={`mailto:${COPY.contactEmail}`}>
-              {COPY.contactEmail}
-            </a>
-          </p>
-        </div>
-      </aside>
-
-      <div className="min-w-0" inert={sb.panelOpen || undefined}>
-        <nav aria-label={t('Breadcrumb')} className="hidden px-8 pt-3 text-[15px] lg:block">
-          <ol className="flex flex-wrap items-center gap-1.5">
-            <li>
-              <button
-                type="button"
-                className="inline-flex min-h-11 items-center font-semibold underline-offset-2 hover:underline"
-                onClick={() => goto('overview')}
-              >
-                {t('Home')}
-              </button>
-            </li>
-            {view !== 'overview' && (
-              <>
-                <li aria-hidden>
-                  <ChevronRight className="size-4 text-muted" />
-                </li>
-                <li aria-current="page" className="font-bold">
-                  {t(crumb)}
-                </li>
-              </>
-            )}
-          </ol>
-        </nav>
-
-        <main
-          className={`mx-auto max-w-5xl px-4 py-5 sm:px-8 lg:py-6 ${sb.desktop ? '' : 'pb-[calc(7rem+env(safe-area-inset-bottom))]'}`}
-        >
           {view === 'overview' && (
             <>
-              <section className="on-ink overflow-hidden rounded-xl bg-ink px-5 pt-8 text-paper sm:px-10 sm:pt-12 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-10 lg:py-14">
+              <section className="on-ink overflow-hidden rounded-xl bg-ink px-5 pt-8 text-paper sm:px-10 sm:pt-12 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-10 lg:py-8">
                 <div>
-                  <h1 className="max-w-[20ch] break-words text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl sm:leading-[1.05]">
+                  <h1 className="max-w-[20ch] break-words text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl sm:leading-[1.05] lg:text-5xl lg:leading-[1.1]">
                     {t('Craft a resume that gets you')}{' '}
                     <span className="text-accent">{t('shortlisted')}</span>
                   </h1>
-                  <p className="mt-5 max-w-[54ch] text-lg text-on-ink-muted">{t(COPY.tagline)}</p>
-                  <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  <p className="mt-5 max-w-[54ch] text-lg text-on-ink-muted lg:mt-4">{t(COPY.tagline)}</p>
+                  <div className="mt-7 flex flex-col gap-3 lg:mt-6 sm:flex-row sm:flex-wrap">
                     <Button
                       variant="accent"
                       className="whitespace-normal"
@@ -452,26 +247,27 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
                   aria-hidden
                 >
                   <div className="-rotate-2 rounded-sm bg-paper p-2 shadow-pop transition-transform duration-500 ease-out hover:rotate-0">
-                    <TemplateThumb resume={examples.classic} width={sb.desktop ? 240 : 200} eager />
+                    <TemplateThumb resume={examples.classic} width={200} eager />
                   </div>
                 </div>
               </section>
-              <section className="mt-8 sm:mt-10" aria-labelledby="how-h">
+              <section className="mt-6 sm:mt-8" aria-labelledby="how-h">
                 <h2 id="how-h" className="text-xl font-bold tracking-tight sm:text-2xl">
                   {t('How it works')}
                 </h2>
-                <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {/* The 1px gap over bg-rule draws the hairlines at every column count */}
+                <ol className="card mt-4 grid gap-px overflow-hidden bg-rule sm:grid-cols-2 lg:grid-cols-4">
                   {STEPS.map((s, i) => (
                     <li key={s.name}>
                       <button
                         type="button"
                         onClick={() => (s.go === 'templates' ? goto('templates') : onReview())}
-                        className="card flex h-full w-full items-start gap-3 p-4 text-left transition-colors duration-200 hover:border-ink sm:flex-col sm:p-5"
+                        className="flex h-full w-full items-start gap-3 bg-paper p-4 text-left transition-colors duration-200 hover:bg-tint focus-visible:-outline-offset-4 sm:p-5 lg:flex-col"
                       >
                         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink font-bold text-paper">
                           {i + 1}
                         </span>
-                        <span className="min-w-0">
+                        <span className="min-w-0 break-words">
                           <span className="block text-lg font-semibold">{t(s.name)}</span>
                           <span className="mt-1 block text-[15px] text-muted">{t(s.text)}</span>
                         </span>
@@ -489,26 +285,32 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
 
           {view === 'mine' && list.length > 0 && (
             <section aria-labelledby="mine-h">
-              <h1 id="mine-h" className="text-2xl font-bold tracking-tight sm:text-3xl">
-                {t('My resumes')}
-              </h1>
-              <p className="mt-2 max-w-[70ch] text-[15px] text-muted">
-                {t(
-                  'Keep one master resume, then use “Tailor” to make a separate version for each role you apply for.',
-                )}
-              </p>
-              <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                  <h1 id="mine-h" className="text-2xl font-bold tracking-tight sm:text-3xl">
+                    {t('My resumes')}
+                  </h1>
+                  <p className="mt-2 max-w-[70ch] text-[15px] text-muted">
+                    {t(
+                      'Keep one master resume, then use “Tailor” to make a separate version for each role you apply for.',
+                    )}
+                  </p>
+                </div>
+                <Button variant="accent" className="whitespace-normal py-1 sm:shrink-0" onClick={() => goto('templates')}>
+                  <Plus />
+                  {t('Craft my resume')}
+                </Button>
+              </div>
+              <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4">
                 {roots.map((r) => {
                   const versions = versionsOf(r.id);
                   return (
                     <li key={r.id} className="card">
                       {row(r)}
                       {versions.length > 0 && (
-                        <ul className="ml-4 border-t border-rule sm:ml-8">
+                        <ul className="mb-2 ml-6 divide-y divide-rule border-l-2 border-rule sm:ml-10">
                           {versions.map((v) => (
-                            <li key={v.id} className="border-b border-rule last:border-b-0">
-                              {row(v, true)}
-                            </li>
+                            <li key={v.id}>{row(v, true)}</li>
                           ))}
                         </ul>
                       )}
@@ -519,34 +321,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview }
               <p className="mt-6 max-w-[70ch] text-[15px] text-muted">{t(COPY.savedHere)}</p>
             </section>
           )}
-        </main>
-        {!sb.desktop && (
-          <nav
-            aria-label={t('Home menu')}
-            className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-rule bg-paper px-1 pt-1"
-          >
-            {TABS.map(([id, label]) => {
-              const Icon = NAV.find((n) => n.id === id)!.icon;
-              const on = id === view;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={on ? 'page' : undefined}
-                  onClick={() => run(id)}
-                  className={`flex min-h-12 min-w-0 flex-col items-center gap-0.5 rounded-md px-0.5 py-1 text-xs leading-tight ${on ? 'font-bold' : 'text-muted'}`}
-                >
-                  <span className={`rounded-full px-4 py-1 ${on ? 'bg-accent' : ''}`}>
-                    <Icon className="size-5" aria-hidden />
-                  </span>
-                  <span className="line-clamp-2 w-full break-words">{t(label)}</span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
-      </div>
-    </div>
+    </AppShell>
   );
 }
 
@@ -581,9 +356,9 @@ function TailorDialog({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" className={QUIET}>
+        <Button size="sm" variant="ghost" className={QUIET} title={t('Tailor')}>
           <Layers />
-          <span className="max-w-full truncate">{t('Tailor')}</span>
+          <span className={QUIET_LABEL}>{t('Tailor')}</span>
         </Button>
       </DialogTrigger>
       <DialogContent

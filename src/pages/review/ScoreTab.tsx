@@ -22,10 +22,20 @@ export function ScoreTab({
   onJump: (to: JumpTo) => void;
 }) {
   const [all, setAll] = useState(false);
+  const bar = (score: number, className: string) => (
+    <div
+      className={cn('overflow-hidden rounded-full bg-rule', className)}
+      role="img"
+      aria-label={`${score} / 100, ${t(bandLabel(score))}`}
+    >
+      <div className="h-full rounded-full bg-ink" style={{ width: `${score}%` }} />
+    </div>
+  );
   return (
-    <div className="grid gap-4">
-      <div className="card flex items-center gap-4 p-4 sm:gap-5 sm:p-5">
-        <ScoreRing value={overall}>{overall}</ScoreRing>
+    <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start">
+      <div className="card p-4 sm:p-5 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto">
+        <div className="flex items-center gap-4 sm:gap-5 xl:flex-col xl:gap-3 xl:text-center">
+        <ScoreRing value={overall} className="xl:size-32">{overall}</ScoreRing>
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
             {t('Overall score')}: {overall}/100{' '}
@@ -48,7 +58,20 @@ export function ScoreTab({
             </p>
           )}
         </div>
+        </div>
+        <ul className="mt-4 grid gap-x-6 gap-y-2.5 border-t max-sm:hidden border-rule pt-4 md:grid-cols-2 xl:grid-cols-1">
+          {categories.map((c) => (
+            <li key={c.id} className="min-w-0">
+              <p className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="min-w-0 font-semibold wrap-anywhere">{t(c.label)}</span>
+                <span className="tabular shrink-0 font-bold">{c.score}</span>
+              </p>
+              {bar(c.score, 'mt-1 h-1.5')}
+            </li>
+          ))}
+        </ul>
       </div>
+      <div className="grid min-w-0 content-start gap-4">
       {priorities.length > 0 && (
         <section className="card border-l-4 border-l-accent p-4 sm:p-5" aria-labelledby="prio-h">
           <h3 id="prio-h" className="text-lg font-semibold">
@@ -107,13 +130,7 @@ export function ScoreTab({
             <p className="text-sm text-muted">
               {t('Counts for {n}% of the overall score', { n: c.weight })}
             </p>
-            <div
-              className="mt-2 h-2 overflow-hidden rounded-full bg-rule"
-              role="img"
-              aria-label={`${c.score} / 100, ${t(bandLabel(c.score))}`}
-            >
-              <div className="h-full rounded-full bg-ink" style={{ width: `${c.score}%` }} />
-            </div>
+            {bar(c.score, 'mt-2 h-2')}
             <p className="mt-2 font-semibold">{t(c.verdict)}</p>
 
             <h4 className="mt-4 text-sm font-semibold text-muted">
@@ -170,6 +187,7 @@ export function ScoreTab({
             )}
           </article>
         ))}
+      </div>
       </div>
     </div>
   );

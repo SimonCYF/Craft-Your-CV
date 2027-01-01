@@ -14,7 +14,7 @@ const list: StoredResume[] = [
   { id: 'b', name: 'Design CV', updatedAt: Date.UTC(2026, 1, 5), resume: exampleResume('bold') },
 ];
 
-function setup(items: StoredResume[]) {
+function setup(items: StoredResume[], initialView?: 'templates') {
   const props = {
     onCreate: vi.fn(() => 'new'),
     onOpen: vi.fn(),
@@ -24,7 +24,7 @@ function setup(items: StoredResume[]) {
   const { unmount } = render(
     <I18nProvider>
       <ToastProvider>
-        <Home list={items} {...props} />
+        <Home list={items} initialView={initialView} {...props} />
       </ToastProvider>
     </I18nProvider>,
   );
@@ -67,6 +67,11 @@ describe('Home', () => {
   it('shows the Start screen when nothing is saved yet', async () => {
     const { user } = setup([]);
     await user.click(screen.getByRole('button', { name: /My resumes/ }));
+    expect(await screen.findByRole('heading', { name: 'Upload my old CV' })).toBeInTheDocument();
+  });
+
+  it('opens on the view asked for, even when resumes exist', async () => {
+    setup(list, 'templates');
     expect(await screen.findByRole('heading', { name: 'Upload my old CV' })).toBeInTheDocument();
   });
 

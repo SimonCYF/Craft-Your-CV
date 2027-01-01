@@ -7,7 +7,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { AccordionRow, DragHandle, Disclosure, Field, ImageField, ListEditor, RemoveButton, Sortable, SortableRow, moved } from '@/components/form';
+import { AccordionRow, DragHandle, Disclosure, Field, ImageField, ListEditor, Pair, RemoveButton, Sortable, SortableRow, moved } from '@/components/form';
 import { DownloadMenu } from '@/components/DownloadMenu';
 import { nextStep } from '@/lib/nextStep';
 import { findExampleLeftovers, type Leftover } from '@/lib/exampleLeftovers';
@@ -156,17 +156,22 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
   const p = resume.profile;
   /* Reads a picked picture, then hands the result on; tells the person if the file was not a picture */
   const pick: PickImage = (read, then) => async (file) => { try { then(await read(file)); } catch { say(t(COPY.photoFailed)); } };
-  const contactFields = (<>
-    <Field label={t('Full name')} placeholder={t('Your first and last name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
-    {!quickStep && <Field label={t('Job title')} hint={t('Short. For example: Graphic Designer.')} value={p.title} onChange={(title) => setProfile({ title })} />}
-    <Field label={t('Email')} placeholder="name@email.com" type="email" value={p.email} onChange={(email) => setProfile({ email })} />
-    <Field label={t('Phone (optional)')} type="tel" value={p.phone} onChange={(phone) => setProfile({ phone })} />
-    <Field label={t('City, country')} placeholder="Kuala Lumpur, Malaysia" value={p.location} onChange={(location) => setProfile({ location })} />
-  </>);
+  /* One column, then phone beside city, then (wide tablets) name | job title and email | phone. Bottom-aligned because Job title has a hint. */
+  const contactFields = (
+    <div className="@container">
+      <div className="grid grid-cols-1 items-end gap-3.5 @[25rem]:grid-cols-2">
+        <Field className={cn('col-span-full', !quickStep && '@lg:col-span-1')} label={t('Full name')} placeholder={t('Your first and last name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
+        {!quickStep && <Field className="col-span-full @lg:col-span-1" label={t('Job title')} hint={t('Short. For example: Graphic Designer.')} value={p.title} onChange={(title) => setProfile({ title })} />}
+        <Field className="col-span-full @lg:col-span-1" label={t('Email')} placeholder="name@email.com" type="email" value={p.email} onChange={(email) => setProfile({ email })} />
+        <Field label={t('Phone (optional)')} type="tel" value={p.phone} onChange={(phone) => setProfile({ phone })} />
+        <Field className="@lg:col-span-full" label={t('City, country')} placeholder="Kuala Lumpur, Malaysia" value={p.location} onChange={(location) => setProfile({ location })} />
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex h-dvh flex-col bg-tint">
-      <header className="on-ink flex items-center gap-1.5 bg-ink px-2 py-2 text-paper sm:gap-3 sm:px-5">
+      <header className="on-ink flex min-h-15 items-center gap-1.5 bg-ink px-3 py-2 text-paper sm:gap-3 sm:px-4">
         <Button variant="ghost" size="sm" className="shrink-0 text-paper hover:bg-ink-hover max-sm:size-11 max-sm:px-0" onClick={onBack}><ArrowLeft /><span className="max-sm:sr-only">{t('My resumes')}</span></Button>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           <label htmlFor="resume-name" className="sr-only">{t('Name of this resume (only you see it)')}</label>
@@ -203,14 +208,15 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
         ) : null}
       </Dialog>
       {saveState === 'failed' ? (
-        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-accent px-3 py-2 font-semibold text-on-accent sm:px-5">
+        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-accent px-3 py-2 font-semibold text-on-accent sm:px-4">
           <p className="min-w-0 flex-1">{t('Your latest changes are not saved in this browser. Download a copy now so you do not lose your work.')}</p>
           <Button size="sm" variant="primary" onClick={download}>{t('Download a copy')}</Button>
         </div>
       ) : null}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)]">
-        <div className={cn('min-h-0 overflow-y-auto bg-tint px-3 pb-10 pt-4 sm:px-4 lg:border-r lg:border-rule lg:pb-16', pane === 'preview' && 'hidden lg:block')}>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
+        <div className={cn('relative min-h-0 overflow-y-auto bg-tint px-3 pb-10 pt-4 sm:px-4 lg:border-r lg:border-rule lg:pb-16', pane === 'preview' && 'hidden lg:block')}>
+          <div className="mx-auto max-w-3xl [&>:first-child]:mt-0">
           {quickStep ? (
             <>
               <nav aria-label={t('Build your resume')} className="grid grid-cols-4 gap-2">
@@ -248,19 +254,15 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
               </div>
             </>
           ) : <>
-          <p className="text-[15px] text-muted">{t('Fill in your details, then open a section to edit it. The preview updates as you type.')}</p>
-
           {hint ? (
-            <div className="card mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 border-l-accent p-3">
+            <div className="card flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 border-l-accent p-3">
               <p className="min-w-40 flex-1 text-[15px]"><span className="font-bold">{t('Next step')}: </span>{t(hint.message, hint.params)}</p>
               <Button size="sm" onClick={() => goTo(hint.target)}>{t(hint.action)}</Button>
             </div>
           ) : null}
 
           <Disclosure alwaysOpen anchor="group-details" title={t('Your details')}>
-            <div className="grid grid-cols-1 gap-3.5 pt-2">
-              {contactFields}
-            </div>
+            <div className="pt-2">{contactFields}</div>
           </Disclosure>
 
           <Disclosure anchor="group-more" title={t('Add more details')} summary={moreSummary(p, t)} open={moreOpen} onOpenChange={(v) => { setMoreOpen(v); saveOpen(MORE_KEY, v); }}>
@@ -275,8 +277,10 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
               <h3 className="border-t border-rule pt-3 text-base font-bold">{t('Links (GitHub, LinkedIn, portfolio)')}</h3>
               <ListEditor<LinkItem> items={p.links} onChange={(links) => setProfile({ links })} noun="link" label={(l) => l.label} blank={() => ({ label: '', url: '' })}>
                 {(l, s) => (<>
-                  <Field label={t('Name')} value={l.label} onChange={(label) => s({ label })} />
-                  <Field label={t('Web address')} type="url" hint={t('Paste the full address, starting with https://')} value={l.url} onChange={(url) => s({ url })} />
+                  <Pair>
+                    <Field label={t('Name')} value={l.label} onChange={(label) => s({ label })} />
+                    <Field label={t('Web address')} type="url" hint={t('Paste the full address, starting with https://')} value={l.url} onChange={(url) => s({ url })} />
+                  </Pair>
                 </>)}
               </ListEditor>
               <h3 className="border-t border-rule pt-3 text-base font-bold">{t('QR code (optional)')}</h3>
@@ -322,25 +326,39 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
             <LookControls resume={resume} set={set} setColors={setColors} pageHeight={pageHeight} fitFailed={fitFailedShown} />
           </Disclosure>
           </>}
+          </div>
         </div>
 
         <div className={cn('flex min-h-0 flex-col', pane === 'edit' && 'hidden lg:flex')}>
-          {!quickStep && <fieldset className="flex items-center gap-2 border-b border-rule bg-paper px-3 py-2 sm:px-4">
-            <legend className="sr-only">{t('Template')}</legend>
-            <span className="text-sm font-semibold max-sm:hidden" aria-hidden>{t('Template')}</span>
-            <div className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-lg bg-rule/70 p-1 sm:max-w-md">
-              {TEMPLATES.map((tp) => {
-                const on = resume.style.template === tp.id;
-                return (
-                  <label key={tp.id} className={cn('flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-md px-1 text-center text-sm font-semibold transition-colors [overflow-wrap:anywhere] pointer-coarse:min-h-11 has-[:focus-visible]:outline has-[:focus-visible]:outline-3', on ? 'bg-ink text-paper' : 'text-muted hover:bg-paper hover:text-ink')}>
-                    <input type="radio" name="template-quick" className="sr-only" checked={on} onChange={() => set({ style: { ...latest.get().style, template: tp.id } })} />
-                    {t(tp.name)}
-                  </label>
-                );
-              })}
+          <div className="@container border-b border-rule bg-paper">
+            <div className="flex min-h-15 flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
+              {!quickStep && <fieldset className="flex min-w-0 flex-1 basis-52 items-center gap-2">
+                <legend className="sr-only">{t('Template')}</legend>
+                <span className="hidden text-sm font-semibold @2xl:inline" aria-hidden>{t('Template')}</span>
+                <div className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-lg bg-rule/70 p-1 sm:max-w-md">
+                  {TEMPLATES.map((tp) => {
+                    const on = resume.style.template === tp.id;
+                    return (
+                      <label key={tp.id} className={cn('flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-md px-1 text-center text-sm font-semibold transition-colors [overflow-wrap:anywhere] pointer-coarse:min-h-11 has-[:focus-visible]:outline has-[:focus-visible]:outline-3', on ? 'bg-ink text-paper' : 'text-muted hover:bg-paper hover:text-ink')}>
+                        <input type="radio" name="template-quick" className="sr-only" checked={on} onChange={() => set({ style: { ...latest.get().style, template: tp.id } })} />
+                        {t(tp.name)}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>}
+              <div className="ml-auto flex shrink-0 gap-1" role="group" aria-label={t('Preview size')}>
+                {pageHeight ? <Button size="sm" title={t('Page view')} className="max-xl:min-w-11 max-xl:px-2" variant={pageView && !phone ? 'primary' : 'ghost'} aria-pressed={pageView && !phone} onClick={() => { setPageView(true); setPhone(false); }}><FileText /><span className="max-xl:sr-only">{t('Page view')}</span></Button> : null}
+                {/* A paged CV has nothing to show in a "desktop" view on a small screen */}
+                <Button size="sm" title={t('Desktop')} className={pageHeight ? 'max-lg:hidden max-xl:min-w-11 max-xl:px-2' : 'max-xl:min-w-11 max-xl:px-2'} variant={!phone && !(pageView && pageHeight) ? 'primary' : 'ghost'} aria-pressed={!phone && !(pageView && !!pageHeight)} onClick={() => { setPageView(false); setPhone(false); }}><Monitor /><span className="max-xl:sr-only">{t('Desktop')}</span></Button>
+                <Button size="sm" title={t('Phone')} className="max-xl:min-w-11 max-xl:px-2" variant={phone ? 'primary' : 'ghost'} aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone /><span className="max-xl:sr-only">{t('Phone')}</span></Button>
+              </div>
             </div>
-          </fieldset>}
-          <div className="flex flex-wrap items-center gap-2 border-b border-rule bg-paper px-3 py-2 sm:px-4">
+          </div>
+          {/* The gap above the sheet is padding here, so Preview's own measuring and scaling are untouched */}
+          <div className={cn('flex min-h-0 flex-1 bg-tint', pageView && pageHeight && !phone && 'pt-4')}><Preview ref={preview} html={html} phone={phone} pageView={pageView} pageHeight={pageHeight} onMeasure={setPages} /></div>
+          {/* Status bar. On small screens a paged CV with no count yet has nothing to say, so the bar goes. */}
+          <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule bg-paper px-3 py-2 sm:px-4', pageHeight && pages === null && 'max-lg:hidden')}>
             {pageHeight && pages !== null ? (
               <p className={cn('rounded-full px-3 py-1 text-sm font-semibold', pages > 2 ? 'bg-accent text-on-accent' : 'bg-tint text-ink')}>
                 {pages > 2 ? t('About {n} pages: too long. Aim for one or two.', { n: pages }) : pages === 1 ? t('About 1 page') : t('About {n} pages', { n: pages })}
@@ -352,15 +370,8 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
                 <Button size="sm" className="max-sm:px-2" onClick={() => set({ style: { ...resume.style, pages: 1 } })}>{t('Fit to 1 page')}</Button>
               </div>
             ) : null}
-            <p className={cn('text-sm text-muted lg:w-0 lg:min-w-36 lg:flex-1', pageHeight && 'max-lg:hidden')}>{pageHeight ? t('Estimate. Save as PDF shows the exact pages.') : t('Bold is a web layout; it prints as one tall page.')}</p>
-            <div className="ml-auto flex gap-1" role="group" aria-label={t('Preview size')}>
-              {pageHeight ? <Button size="sm" className="max-sm:min-w-11 max-sm:px-2" variant={pageView && !phone ? 'primary' : 'ghost'} aria-pressed={pageView && !phone} onClick={() => { setPageView(true); setPhone(false); }}><FileText /><span className="max-sm:sr-only">{t('Page view')}</span></Button> : null}
-              {/* A paged CV has nothing to show in a "desktop" view on a small screen */}
-              <Button size="sm" className={pageHeight ? 'max-lg:hidden' : 'max-sm:min-w-11 max-sm:px-2'} variant={!phone && !(pageView && pageHeight) ? 'primary' : 'ghost'} aria-pressed={!phone && !(pageView && !!pageHeight)} onClick={() => { setPageView(false); setPhone(false); }}><Monitor /><span className="max-sm:sr-only">{t('Desktop')}</span></Button>
-              <Button size="sm" className="max-sm:min-w-11 max-sm:px-2" variant={phone ? 'primary' : 'ghost'} aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone /><span className="max-sm:sr-only">{t('Phone')}</span></Button>
-            </div>
+            <p className={cn('min-w-0 text-sm text-muted', pageHeight && 'max-lg:hidden')}>{pageHeight ? t('Estimate. Save as PDF shows the exact pages.') : t('Bold is a web layout; it prints as one tall page.')}</p>
           </div>
-          <div className={cn('flex min-h-0 flex-1', pageView && pageHeight && !phone && 'bg-tint')}><Preview ref={preview} html={html} phone={phone} pageView={pageView} pageHeight={pageHeight} onMeasure={setPages} /></div>
         </div>
       </div>
 

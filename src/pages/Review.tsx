@@ -1,12 +1,13 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, PencilLine, Save, Undo2, X } from 'lucide-react';
+import { Check, PencilLine, Save, Undo2, X } from 'lucide-react';
 import type { Resume, StoredResume } from '@/model/types';
 import { Tabs } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/input';
 import { useToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { LanguageSelect, useT } from '@/i18n';
+import { useT } from '@/i18n';
+import { AppShell, type View } from '@/components/AppShell';
 import { loadResumeFile, loadResumeText, readErrorText, type Loaded } from '@/review/extract';
 import { scoreResume } from '@/review/score';
 import { matchJob } from '@/review/jobmatch';
@@ -29,13 +30,13 @@ import { UploadStep } from './review/UploadStep';
 interface Props {
   list: StoredResume[];
   initialId: string | null;
-  onBack: () => void;
+  onNavigate: (to: View) => void;
   onCreate: (resume: Resume, name: string, open?: boolean) => string;
   onUpdate: (id: string, patch: Partial<Pick<StoredResume, 'resume' | 'jobAdvert'>>) => void;
   onEdit?: (id: string, sectionId?: string, entryIndex?: number) => void;
 }
 
-export default function Review({ list, initialId, onBack, onCreate, onUpdate, onEdit }: Props) {
+export default function Review({ list, initialId, onNavigate, onCreate, onUpdate, onEdit }: Props) {
   const t = useT();
   const say = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -210,281 +211,245 @@ export default function Review({ list, initialId, onBack, onCreate, onUpdate, on
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-tint">
-      <header className="on-ink flex items-center gap-2 bg-ink px-3 py-2 text-paper sm:gap-3 sm:px-5">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-paper hover:bg-ink-hover max-sm:w-11 max-sm:px-0"
-          onClick={onBack}
-        >
-          <ArrowLeft />
-          <span className="max-sm:sr-only">{t('Home')}</span>
-        </Button>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
-          <span className="text-accent">CV</span> {t('Review a resume')}
-        </h1>
-        <LanguageSelect compact className="min-h-10 pointer-coarse:min-h-11 rounded-md border border-ink-hover bg-ink-hover px-2 text-sm font-semibold text-paper" />
-      </header>
-
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pt-4 sm:px-6 lg:py-6">
-        <nav aria-label={t('Breadcrumb')} className="mb-4 hidden text-[15px] lg:block">
-          <ol className="flex flex-wrap items-center gap-1.5">
-            <li>
-              <button
-                type="button"
-                className="font-semibold underline-offset-2 hover:underline pointer-coarse:min-h-11"
-                onClick={onBack}
-              >
-                {t('Home')}
-              </button>
-            </li>
-            <li aria-hidden>
-              <ChevronRight className="size-4 text-muted" />
-            </li>
-            <li className="font-bold" aria-current="page">
-              {t('Review a resume')}
-            </li>
-          </ol>
-        </nav>
-
-        <ol className="grid grid-cols-4" aria-label={t('Steps')}>
+    <AppShell
+      current="review"
+      savedCount={list.length}
+      onNavigate={(to) => (to === 'review' ? go(1) : onNavigate(to))}
+      bottomNav={false}
+    >
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('Review a resume')}</h1>
+        <ol className="grid w-full grid-cols-4 sm:flex lg:w-auto lg:min-w-[34rem] lg:flex-1" aria-label={t('Steps')}>
           {STEPS_R.map((st, i) => {
             const n = (i + 1) as Step;
             const locked = n > 1 && !subject;
             const on = step === n;
             const done = n < step;
             return (
-              <li key={n} className="relative min-w-0">
-                {i > 0 && <span aria-hidden className="absolute top-5 right-1/2 h-px w-full bg-field" />}
+              <li key={n} className={cn('relative min-w-0 sm:flex sm:items-center', i > 0 && 'sm:flex-auto')}>
+                {i > 0 && (
+                  <span aria-hidden className="absolute top-5 right-1/2 h-px w-full bg-field sm:static sm:mx-2 sm:w-auto sm:min-w-3 sm:flex-1" />
+                )}
                 <button
                   type="button"
                   disabled={locked}
                   aria-current={on ? 'step' : undefined}
                   onClick={() => go(n)}
-                  className="relative z-1 flex h-full w-full flex-col items-center gap-1 rounded-md px-0.5 py-1 text-center enabled:hover:bg-rule/40 disabled:cursor-not-allowed disabled:text-muted"
+                  className="relative z-1 flex h-full min-h-11 w-full min-w-0 flex-col items-center gap-1 rounded-md px-0.5 py-1 text-center enabled:hover:bg-rule/40 disabled:cursor-not-allowed disabled:text-muted sm:w-auto sm:flex-row sm:gap-2 sm:px-1 sm:text-left"
                 >
                   <span
                     className={cn(
-                      'relative grid size-8 shrink-0 place-items-center rounded-full font-bold',
+                      'grid size-8 shrink-0 place-items-center rounded-full font-bold',
                       on ? 'bg-accent text-on-accent' : done ? 'bg-ink text-paper' : 'border border-field bg-tint',
                     )}
                   >
                     {done ? <Check className="size-4" aria-hidden /> : n}
                   </span>
-                  <span className="max-w-full min-w-0">
-                    <span className={cn('line-clamp-2 text-xs leading-tight wrap-anywhere sm:text-sm', on ? 'font-bold' : 'font-semibold')}>
-                      {t(st.name)}
-                    </span>
-                    <span className="hidden text-xs text-muted sm:block">{t(st.hint)}</span>
+                  <span className={cn('line-clamp-2 max-w-full min-w-0 text-xs leading-tight wrap-anywhere sm:text-sm', on ? 'font-bold' : 'font-semibold')}>
+                    {t(st.name)}
                   </span>
                 </button>
               </li>
             );
           })}
         </ol>
+      </div>
 
-        {applied.length > 0 && subject && score && step > 1 && (
-          <div className="card mt-4 flex flex-col gap-3 border-l-4 border-l-accent p-3 text-[15px] font-semibold sm:flex-row sm:items-center">
-            <p className="min-w-0 flex-1">
-              {t('{n} correction(s) applied', { n: applied.length })}
-              {before !== null && (
-                <>
-                  {' '}
-                  · {t('Score')} {before} → <span className="font-extrabold">{score.overall}</span>
-                </>
-              )}
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Button size="sm" className="whitespace-normal py-1" onClick={() => setApplied((a) => a.slice(0, -1))}>
-              <Undo2 />
-              {t('Undo last')}
-            </Button>
-            <Button size="sm" variant="primary" className="whitespace-normal py-1" onClick={saveChanges}>
-              <Save />
-              {subject.from === 'saved' ? t('Save to my resume') : t('Save as a new resume')}
-            </Button>
-            </div>
+      {applied.length > 0 && subject && score && step > 1 && (
+        <div className="card mt-4 flex flex-col gap-3 border-l-4 border-l-accent p-3 text-[15px] font-semibold sm:flex-row sm:items-center">
+          <p className="min-w-0 flex-1">
+            {t('{n} correction(s) applied', { n: applied.length })}
+            {before !== null && (
+              <>
+                {' '}
+                · {t('Score')} {before} → <span className="font-extrabold">{score.overall}</span>
+              </>
+            )}
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Button size="sm" className="whitespace-normal py-1" onClick={() => setApplied((a) => a.slice(0, -1))}>
+            <Undo2 />
+            {t('Undo last')}
+          </Button>
+          <Button size="sm" variant="primary" className="whitespace-normal py-1" onClick={saveChanges}>
+            <Save />
+            {subject.from === 'saved' ? t('Save to my resume') : t('Save as a new resume')}
+          </Button>
           </div>
+        </div>
+      )}
+
+      <div className="mt-5 flex flex-1 flex-col">
+        {step === 1 && (
+          <UploadStep
+            t={t}
+            list={list}
+            source={source}
+            onSource={setSource}
+            savedId={savedId}
+            onSavedId={(id) => {
+              setSavedId(id);
+              setAd(list.find((r) => r.id === id)?.jobAdvert ?? '');
+            }}
+            fileInput={fileInput}
+            fileName={file?.name ?? null}
+            busy={busy}
+            error={readError}
+            onPick={pick}
+            onRetry={() => pick(lastFile.current)}
+            pasted={pasted}
+            onPasted={setPasted}
+            canContinue={!!subject}
+            onContinue={() => go(2)}
+          />
         )}
 
-        <main className="mt-5 flex flex-1 flex-col">
-          {step === 1 && (
-            <UploadStep
-              t={t}
-              list={list}
-              source={source}
-              onSource={setSource}
-              savedId={savedId}
-              onSavedId={(id) => {
-                setSavedId(id);
-                setAd(list.find((r) => r.id === id)?.jobAdvert ?? '');
-              }}
-              fileInput={fileInput}
-              fileName={file?.name ?? null}
-              busy={busy}
-              error={readError}
-              onPick={pick}
-              onRetry={() => pick(lastFile.current)}
-              pasted={pasted}
-              onPasted={setPasted}
-              canContinue={!!subject}
-              onContinue={() => go(2)}
-            />
-          )}
-
-          {step > 1 && subject && score && work && (
-            <>
-              {subject.how === 'parsed' && (
-                <div className="card mb-4 flex flex-wrap items-center gap-3 bg-sand p-3 text-[15px]">
-                  <div className="min-w-60 flex-1">
-                    <p>
-                      {t(
-                        readWith === 'ai'
-                          ? 'This resume was read by AI. Open it in the editor to check that every detail landed in the right place.'
-                          : 'This resume was read from plain text, so a few details may have landed in the wrong place. Open it in the editor to check it and fix the issues below.',
-                      )}
-                    </p>
-                    <p className="mt-1 text-sm font-semibold" data-testid="read-note">
-                      {t(
-                        readWith === 'ai'
-                          ? 'Read with AI'
-                          : readWith === 'fallback'
-                            ? 'AI was on but could not read this file. Read with the built-in reader instead.'
-                            : 'Read with the built-in reader',
-                      )}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => {
-                      onCreate(
-                        work,
-                        subject.name || work.profile.fullName || t('Imported resume'),
-                        true,
-                      );
-                      say(t('Added to “My resumes”.'));
-                    }}
-                  >
-                    <PencilLine />
-                    {t('Open in editor')}
-                  </Button>
-                </div>
-              )}
-
-              {step === 2 && (
-                <>
-                  <p className="mb-3 max-w-[70ch] text-muted">
+        {step > 1 && subject && score && work && (
+          <>
+            {subject.how === 'parsed' && (
+              <div className="card mb-4 flex flex-wrap items-center gap-3 bg-sand p-3 text-[15px]">
+                <div className="min-w-60 flex-1">
+                  <p>
                     {t(
-                      'See how your resume scores, fix the weak lines, and check how a recruiter would scan it.',
+                      readWith === 'ai'
+                        ? 'This resume was read by AI. Open it in the editor to check that every detail landed in the right place.'
+                        : 'This resume was read from plain text, so a few details may have landed in the wrong place. Open it in the editor to check it and fix the issues below.',
                     )}
                   </p>
-                  <Tabs
-                    label={t('Review results')}
-                    value={tab}
-                    onChange={setTab}
-                    items={[
-                      { id: 'score', label: t('Score') },
-                      { id: 'fix', label: t('Fix my lines'), badge: suggestions.length ? String(suggestions.length) : '✓' },
-                      { id: 'scan', label: t('Recruiter scan') },
-                      { id: 'proof', label: t('Proofread'), badge: issues.length ? String(issues.length) : '✓' },
-                    ]}
-                  />
-                  <div className="mt-5" role="tabpanel">
-                    {tab === 'score' && (
-                      <ScoreTab
-                        t={t}
-                        overall={score.overall}
-                        categories={score.categories}
-                        priorities={score.priorities}
-                        hasAd={!!match}
-                        onJump={jump}
-                      />
+                  <p className="mt-1 text-sm font-semibold" data-testid="read-note">
+                    {t(
+                      readWith === 'ai'
+                        ? 'Read with AI'
+                        : readWith === 'fallback'
+                          ? 'AI was on but could not read this file. Read with the built-in reader instead.'
+                          : 'Read with the built-in reader',
                     )}
-                    {tab === 'fix' && (
-                      <FixTab
-                        t={t}
-                        items={suggestions}
-                        drafts={drafts}
-                        onDraft={(id, v) => setDrafts((d) => ({ ...d, [id]: v }))}
-                        aiText={aiText}
-                        aiBusy={aiBusy}
-                        aiFailed={aiFailed}
-                        onAi={askAi}
-                        onApply={apply}
-                        onReject={reject}
-                      />
-                    )}
-                    {tab === 'scan' && scan && <ScanTab t={t} scan={scan} />}
-                    {tab === 'proof' && <ProofTab t={t} issues={issues} counts={counts} />}
-                  </div>
-                  <div className="h-6" />
-                  <StepNav
-                    back={{ label: t('Change resume'), onClick: () => go(1) }}
-                    next={{ label: t('Next: match to a job'), onClick: () => go(3) }}
-                  />
-                </>
-              )}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    onCreate(
+                      work,
+                      subject.name || work.profile.fullName || t('Imported resume'),
+                      true,
+                    );
+                    say(t('Added to “My resumes”.'));
+                  }}
+                >
+                  <PencilLine />
+                  {t('Open in editor')}
+                </Button>
+              </div>
+            )}
 
-              {step === 3 && (
-                <div className="flex flex-1 flex-col gap-4">
-                  <details open={!initialResume?.jobAdvert} className="card px-4 py-2 sm:px-5">
-                    <summary className="cursor-pointer py-2 text-lg font-semibold">
-                      {t(ad.trim() ? 'Job advert' : 'Paste the job advert')}
-                    </summary>
-                    <label htmlFor="ad-box" className="mt-1 block text-[15px] text-muted">
-                      {t('Paste the whole advert to see how well your resume fits it.')}
-                    </label>
-                    <Textarea
-                      id="ad-box"
-                      value={ad}
-                      onChange={(e) => setAd(e.target.value)}
-                      onBlur={(e) => saveAdvert(e.target.value)}
-                      maxLength={20000}
-                      rows={8}
-                      placeholder={t('Job title, requirements, responsibilities…')}
-                      className="mt-2 text-[15px]"
+            {step === 2 && (
+              <>
+                <Tabs
+                  label={t('Review results')}
+                  value={tab}
+                  onChange={setTab}
+                  items={[
+                    { id: 'score', label: t('Score') },
+                    { id: 'fix', label: t('Fix my lines'), badge: suggestions.length ? String(suggestions.length) : '✓' },
+                    { id: 'scan', label: t('Recruiter scan') },
+                    { id: 'proof', label: t('Proofread'), badge: issues.length ? String(issues.length) : '✓' },
+                  ]}
+                />
+                <div className="mt-5" role="tabpanel">
+                  {tab === 'score' && (
+                    <ScoreTab
+                      t={t}
+                      overall={score.overall}
+                      categories={score.categories}
+                      priorities={score.priorities}
+                      hasAd={!!match}
+                      onJump={jump}
                     />
-                    {ad && (
-                      <Button size="sm" variant="ghost" className="my-1" onClick={() => { setAd(''); saveAdvert(''); }}>
-                        <X />
-                        {t('Clear')}
-                      </Button>
-                    )}
-                  </details>
-                  <MatchTab t={t} match={match} hasAd={ad.trim().length > 0}
-                    onEdit={subject.from === 'saved' && !applied.length && onEdit ? (sectionId, index) => onEdit(savedId, sectionId, index) : undefined} />
-                  <StepNav
-                    back={{ label: t('Back to review'), onClick: () => go(2) }}
-                    next={{ label: t('Next: cover letter'), onClick: () => go(4) }}
-                  />
+                  )}
+                  {tab === 'fix' && (
+                    <FixTab
+                      t={t}
+                      items={suggestions}
+                      drafts={drafts}
+                      onDraft={(id, v) => setDrafts((d) => ({ ...d, [id]: v }))}
+                      aiText={aiText}
+                      aiBusy={aiBusy}
+                      aiFailed={aiFailed}
+                      onAi={askAi}
+                      onApply={apply}
+                      onReject={reject}
+                    />
+                  )}
+                  {tab === 'scan' && scan && <ScanTab t={t} scan={scan} />}
+                  {tab === 'proof' && <ProofTab t={t} issues={issues} counts={counts} />}
                 </div>
-              )}
+                <div className="h-6" />
+                <StepNav
+                  back={{ label: t('Change resume'), onClick: () => go(1) }}
+                  next={{ label: t('Next: match to a job'), onClick: () => go(3) }}
+                />
+              </>
+            )}
 
-              {step === 4 && letter && (
-                <div className="flex flex-1 flex-col gap-4">
-                  <LetterTab
-                    t={t}
-                    letter={letter}
-                    hasAd={ad.trim().length > 0}
-                    company={company ?? letter.company}
-                    onCompany={setCompany}
-                    manager={manager}
-                    onManager={setManager}
-                    text={edited ?? letter.text}
-                    edited={edited !== null}
-                    onEdit={setEdited}
-                    fileName={slug(work.profile.fullName || 'cover') + '-cover-letter.txt'}
-                    say={say}
+            {step === 3 && (
+              <div className="flex flex-1 flex-col gap-4">
+                <details open={!initialResume?.jobAdvert} className="card px-4 py-2 sm:px-5">
+                  <summary className="cursor-pointer py-2 text-lg font-semibold">
+                    {t(ad.trim() ? 'Job advert' : 'Paste the job advert')}
+                  </summary>
+                  <label htmlFor="ad-box" className="mt-1 block text-[15px] text-muted">
+                    {t('Paste the whole advert to see how well your resume fits it.')}
+                  </label>
+                  <Textarea
+                    id="ad-box"
+                    value={ad}
+                    onChange={(e) => setAd(e.target.value)}
+                    onBlur={(e) => saveAdvert(e.target.value)}
+                    maxLength={20000}
+                    rows={8}
+                    placeholder={t('Job title, requirements, responsibilities…')}
+                    className="mt-2 text-[15px]"
                   />
-                  <StepNav back={{ label: t('Back to job match'), onClick: () => go(3) }} />
-                </div>
-              )}
-            </>
-          )}
-        </main>
+                  {ad && (
+                    <Button size="sm" variant="ghost" className="my-1" onClick={() => { setAd(''); saveAdvert(''); }}>
+                      <X />
+                      {t('Clear')}
+                    </Button>
+                  )}
+                </details>
+                <MatchTab t={t} match={match} hasAd={ad.trim().length > 0}
+                  onEdit={subject.from === 'saved' && !applied.length && onEdit ? (sectionId, index) => onEdit(savedId, sectionId, index) : undefined} />
+                <StepNav
+                  back={{ label: t('Back to review'), onClick: () => go(2) }}
+                  next={{ label: t('Next: cover letter'), onClick: () => go(4) }}
+                />
+              </div>
+            )}
+
+            {step === 4 && letter && (
+              <div className="flex flex-1 flex-col gap-4">
+                <LetterTab
+                  t={t}
+                  letter={letter}
+                  hasAd={ad.trim().length > 0}
+                  company={company ?? letter.company}
+                  onCompany={setCompany}
+                  manager={manager}
+                  onManager={setManager}
+                  text={edited ?? letter.text}
+                  edited={edited !== null}
+                  onEdit={setEdited}
+                  fileName={slug(work.profile.fullName || 'cover') + '-cover-letter.txt'}
+                  say={say}
+                />
+                <StepNav back={{ label: t('Back to job match'), onClick: () => go(3) }} />
+              </div>
+            )}
+          </>
+        )}
       </div>
-    </div>
+    </AppShell>
   );
 }

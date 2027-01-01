@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { exampleResume } from '@/model/presets';
@@ -23,7 +23,7 @@ async function setup(opts: { items?: StoredResume[]; id?: string | null; ai?: bo
         <Review
           list={opts.items ?? list}
           initialId={opts.id === undefined ? 'a' : opts.id}
-          onBack={vi.fn()}
+          onNavigate={vi.fn()}
           onCreate={vi.fn(() => 'new')}
           onUpdate={vi.fn()}
           onEdit={opts.onEdit}
@@ -73,11 +73,12 @@ describe('Review', () => {
     const user = await setup();
     const toggle = await screen.findByRole('button', { name: 'See all' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByText('Professional Impact').closest('#score-detail')).not.toBeVisible();
+    const detail = within(document.getElementById('score-detail')!);
+    expect(detail.getByText('Professional Impact')).not.toBeVisible();
     await user.click(toggle);
     const open = screen.getByRole('button', { name: 'Hide details' });
     expect(open).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Professional Impact')).toBeVisible();
+    expect(detail.getByText('Professional Impact')).toBeVisible();
   });
 
   it('says when the AI was on but the built-in reader was used', async () => {

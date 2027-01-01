@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Section } from '@/model/types';
 import { blankEntry } from '@/model/normalize';
-import { BulletsEditor, Field, ImageField, ListEditor } from '@/components/form';
+import { BulletsEditor, Field, ImageField, ListEditor, Pair } from '@/components/form';
 import { readLogo, readPicture } from '@/lib/files';
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
@@ -10,10 +10,10 @@ export type PickImage = (read: (file: File) => Promise<string>, then: (dataUrl: 
 
 export function SectionForm({ section: s, onChange, pick, quick, initialEntry }: { section: Section; onChange: (patch: Partial<Section>) => void; pick: PickImage; quick?: 'Experience' | 'Education' | 'Skills'; initialEntry?: number }) {
   const t = useT();
-  const common = (<>
+  const common = (<Pair>
     <Field label={t('Section title')} value={s.title} onChange={(title) => onChange({ title })} />
     <Field label={t('Small note under the title (optional)')} value={s.note} onChange={(note) => onChange({ note })} />
-  </>);
+  </Pair>);
   if (s.type === 'text') {
     return (<>
       {common}
@@ -21,10 +21,10 @@ export function SectionForm({ section: s, onChange, pick, quick, initialEntry }:
       <Field label={t('Paragraph')} multiline rows={4} placeholder={t('Then add two or three sentences: the problems you like, the tools you reach for, and what you are looking for next.')} value={s.body} onChange={(body) => onChange({ body })} />
       <p className="text-[15px] font-bold">{t('Quick facts')}</p>
       <ListEditor items={s.facts} onChange={(facts) => onChange({ facts })} noun="fact" label={(f) => f.label} blank={() => ({ label: '', value: '' })}>
-        {(f, set) => (<>
+        {(f, set) => (<Pair>
           <Field label={t('Label')} hint={t('For example: Based in, Now, Languages.')} value={f.label} onChange={(label) => set({ label })} />
           <Field label={t('Text')} value={f.value} onChange={(value) => set({ value })} />
-        </>)}
+        </Pair>)}
       </ListEditor>
     </>);
   }
@@ -34,13 +34,17 @@ export function SectionForm({ section: s, onChange, pick, quick, initialEntry }:
       <ListEditor items={s.items} onChange={(items) => onChange({ items })} noun="entry" label={(i) => [i.title, i.org].filter(Boolean).join(', ')}
         blank={blankEntry} initialIndex={quick ? 0 : initialEntry}>
         {(i, set) => (<>
-          <Field label={t('Title')} hint={t(quick === 'Education' ? 'Qualification or course' : 'Job title or qualification.')} placeholder={quick === 'Education' ? undefined : t('Software Engineer')} value={i.title} onChange={(title) => set({ title })} />
-          <Field label={t('Organisation')} hint={t('Company, school, club or society.')} placeholder={t('Company or school name')} value={i.org} onChange={(org) => set({ org })} />
+          <Pair>
+            <Field label={t('Title')} hint={t(quick === 'Education' ? 'Qualification or course' : 'Job title or qualification.')} placeholder={quick === 'Education' ? undefined : t('Software Engineer')} value={i.title} onChange={(title) => set({ title })} />
+            <Field label={t('Organisation')} hint={t('Company, school, club or society.')} placeholder={t('Company or school name')} value={i.org} onChange={(org) => set({ org })} />
+          </Pair>
+          <Pair>
+            <Field className={quick ? 'col-span-full' : undefined} label={t('Dates')} hint={t('For example: Apr 2024 – Present.')} placeholder="2023 – Present" value={i.when} onChange={(when) => set({ when })} />
+            {!quick && <Field label={t('Place (optional)')} placeholder="Kuala Lumpur" value={i.where} onChange={(where) => set({ where })} />}
+          </Pair>
           {!quick && <ImageField label={t('Organisation icon (optional)')} hint={t('A small logo shown beside the title.')} value={i.logo} onPick={pick(readLogo, (logo) => set({ logo }))} onRemove={() => set({ logo: '' })} />}
-          <Field label={t('Dates')} hint={t('For example: Apr 2024 – Present.')} placeholder="2023 – Present" value={i.when} onChange={(when) => set({ when })} />
           {quick !== 'Education' && <BulletsEditor label={t('Bullet points')} hint={t('Say what you did and what changed. Press Enter for the next bullet.')} placeholder={t('Trained new hires to run opening shifts on their own.')} items={i.bullets} onChange={(bullets) => set({ bullets })} showFirst={!!quick} />}
           {!quick && <>
-          <Field label={t('Place (optional)')} placeholder="Kuala Lumpur" value={i.where} onChange={(where) => set({ where })} />
           <Field label={t('Short description (optional)')} multiline placeholder={t('Result or one notable thing (optional).')} value={i.body} onChange={(body) => set({ body })} />
           <p className="text-[15px] font-bold">{t('Projects (optional)')}</p>
           <ListEditor items={i.points} onChange={(points) => set({ points })} noun="project" label={(pt) => pt.title} blank={() => ({ title: '', desc: '', stack: '', bullets: [] as string[] })}>
@@ -76,8 +80,10 @@ export function SectionForm({ section: s, onChange, pick, quick, initialEntry }:
       {common}
       <ListEditor items={s.items} onChange={(items) => onChange({ items })} noun="item" label={(i) => [i.name, i.label].filter(Boolean).join(', ')} blank={() => ({ name: '', label: '', level: 0 })}>
         {(i, set) => (<>
-          <Field label={t('Name')} hint={t('For example: English.')} value={i.name} onChange={(name) => set({ name })} />
-          <Field label={t('Level in words (optional)')} hint={t('For example: Native, Fluent, Conversational, Basic.')} value={i.label} onChange={(label) => set({ label })} />
+          <Pair>
+            <Field label={t('Name')} hint={t('For example: English.')} value={i.name} onChange={(name) => set({ name })} />
+            <Field label={t('Level in words (optional)')} hint={t('For example: Native, Fluent, Conversational, Basic.')} value={i.label} onChange={(label) => set({ label })} />
+          </Pair>
           <fieldset>
             <legend className="mb-1 text-[15px] font-semibold">{t('Level shown as dots')}</legend>
             <div className="flex flex-wrap gap-1.5">
@@ -109,8 +115,10 @@ export function SectionForm({ section: s, onChange, pick, quick, initialEntry }:
     <ListEditor items={s.items} onChange={(items) => onChange({ items })} noun="item" label={(i) => i.name} blank={() => ({ name: '', url: '', meta: '', desc: '' })} initialIndex={initialEntry}>
       {(i, set) => (<>
         <Field label={t('Name')} placeholder={t('Name of the certificate, award or project')} value={i.name} onChange={(name) => set({ name })} />
-        <Field label={t('Link (optional)')} placeholder="https://" type="url" value={i.url} onChange={(url) => set({ url })} />
-        <Field label={t('Small note (optional)')} hint={t("Shown on the right. For example: a year, an expiry date, or a person's role.")} value={i.meta} onChange={(meta) => set({ meta })} />
+        <Pair>
+          <Field label={t('Link (optional)')} placeholder="https://" type="url" value={i.url} onChange={(url) => set({ url })} />
+          <Field label={t('Small note (optional)')} hint={t("Shown on the right. For example: a year, an expiry date, or a person's role.")} value={i.meta} onChange={(meta) => set({ meta })} />
+        </Pair>
         <Field label={t('Description (optional)')} hint={t('For a reference: how you know them and how to reach them.')} multiline value={i.desc} onChange={(desc) => set({ desc })} />
       </>)}
     </ListEditor>

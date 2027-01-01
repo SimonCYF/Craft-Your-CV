@@ -4,6 +4,7 @@ import {
   FileUp,
   FolderOpen,
   RotateCcw,
+  ShieldCheck,
   TriangleAlert,
 } from 'lucide-react';
 import type { StoredResume } from '@/model/types';
@@ -12,6 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/input';
 import type { Translate } from '@/i18n';
 import { Spinner, StepNav, type Source } from './shared';
+import { aiAvailable } from '@/review/ai';
+import { TemplateThumb } from '@/components/TemplateThumb';
+import { cn } from '@/lib/utils';
 
 interface Props {
   t: Translate;
@@ -53,21 +57,15 @@ export function UploadStep({
 }: Props) {
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <p className="max-w-[70ch] text-muted">
-        {t(
-          'Start by choosing the resume you want checked. Next you get the review, then you can match it to a job.',
-        )}
-      </p>
       <section className="card p-4 sm:p-5" aria-labelledby="src-h">
         <h2 id="src-h" className="text-lg font-semibold">
           {t('Choose the resume to review')}
         </h2>
         <Tabs
-          variant="stack"
           label={t('Where is your resume?')}
           value={source}
           onChange={onSource}
-          className="mt-3"
+          className="mt-3 [&_button]:gap-2 max-sm:[&_svg]:hidden"
           items={[
             { id: 'saved', label: t('Saved'), icon: FolderOpen },
             { id: 'upload', label: t('Upload'), icon: FileUp },
@@ -78,34 +76,63 @@ export function UploadStep({
         <div className="mt-4" aria-busy={busy}>
           {source === 'saved' &&
             (list.length ? (
-              <>
-                <label htmlFor="saved-pick" className="text-sm font-bold">
-                  {t('Choose one of your resumes')}
-                </label>
-                <select
-                  id="saved-pick"
-                  value={savedId}
-                  onChange={(e) => onSavedId(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border border-field bg-paper px-3 font-semibold"
-                >
+              <fieldset className="min-w-0">
+                <legend className="text-sm font-bold">{t('Choose one of your resumes')}</legend>
+                <div className="mt-1 grid max-h-96 gap-2 overflow-y-auto p-1 sm:grid-cols-2 xl:grid-cols-3">
                   {list.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name || t('Untitled resume')}
-                    </option>
+                    <label
+                      key={r.id}
+                      className={cn(
+                        'flex min-w-0 cursor-pointer items-center gap-3 rounded-md border p-2',
+                        r.id === savedId ? 'border-ink ring-1 ring-ink' : 'border-rule hover:border-field',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="saved-pick"
+                        checked={r.id === savedId}
+                        onChange={() => onSavedId(r.id)}
+                        className="size-5 shrink-0 accent-ink"
+                      />
+                      <span className="shrink-0">
+                        <TemplateThumb resume={r.resume} width={56} />
+                      </span>
+                      <span className="min-w-0 wrap-anywhere">
+                        <span className="block font-semibold">{r.name || t('Untitled resume')}</span>
+                        {r.masterId && r.target && (
+                          <span className="block text-sm text-muted">{t('Version for {role}', { role: r.target })}</span>
+                        )}
+                      </span>
+                    </label>
                   ))}
-                </select>
-              </>
+                </div>
+              </fieldset>
             ) : (
               <p className="text-[15px] text-muted">
                 {t('You have no saved resumes yet. Upload or paste one instead.')}
               </p>
             ))}
 
+          {source === 'upload' && aiAvailable && (
+            <p id="upload-privacy" className="mb-3 flex items-start gap-2 text-[15px]">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {t('AI reads your CV to fill in the form. The text is sent to our server, then to Anthropic.')}
+            </p>
+          )}
           {source === 'upload' && (
-            <div className="rounded-md border border-dashed border-field p-3 text-center sm:p-6">
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (!busy) onPick(e.dataTransfer.files[0]);
+              }}
+              className="flex min-h-56 flex-col items-center justify-center rounded-md border-2 border-dashed border-field p-3 text-center sm:min-h-72 sm:p-6"
+            >
+              <FileUp aria-hidden className="mb-3 size-10 text-muted" />
               <Button
                 variant="primary"
                 className="w-full whitespace-normal py-1 sm:w-auto sm:min-w-64"
+                aria-describedby={aiAvailable ? 'upload-privacy' : undefined}
                 disabled={busy}
                 onClick={() => fileInput.current?.click()}
               >

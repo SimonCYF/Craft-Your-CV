@@ -64,16 +64,18 @@ export function FixTab({
   return (
     <div className="grid gap-4" aria-busy={aiBusy}>
       <div className="card p-4 sm:p-5">
-        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
-          {t('{n} lines to improve', { n: items.length })}
-        </h2>
-        <p className="mt-1 text-muted">
-          {t(
-            'Weak wording is highlighted in your own text. Each line has an improved version beside it: apply it, edit it first, or reject it. Responsibilities become achievements.',
-          )}
-        </p>
-        {aiAvailable ? (
-          <div className="mt-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-80">
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
+              {t('{n} lines to improve', { n: items.length })}
+            </h2>
+            <p className="mt-1 text-muted">
+              {t(
+                'Weak wording is highlighted in your own text. Each line has an improved version beside it: apply it, edit it first, or reject it. Responsibilities become achievements.',
+              )}
+            </p>
+          </div>
+          {aiAvailable && (
             <Button
               variant="primary"
               size="sm"
@@ -84,29 +86,27 @@ export function FixTab({
               {aiBusy ? <Spinner /> : <Sparkles />}
               {aiBusy ? t('Thinking…') : t('Improve the top 12 with AI')}
             </Button>
-            {aiBusy && (
-              <p role="status" className="mt-2 text-sm font-semibold">
-                {t('The AI is rewriting your lines. This can take a few seconds.')}
-              </p>
-            )}
-            {aiFailed && !aiBusy && (
-              <p role="alert" className="mt-2 text-sm font-semibold">
-                {t('The AI did not answer, so these are the built-in suggestions.')}
-              </p>
-            )}
-            <p className="mt-2 text-sm text-muted">
-              {t(
-                'Uses AI (Claude Haiku). Only the lines you improve are sent, with their job title, and nothing is stored. Everything else stays in your browser.',
-              )}
-            </p>
-          </div>
-        ) : (
-          <p className="mt-2 text-sm text-muted">
-            {t(
-              'These rewrites are built in your browser from rules. Words in [brackets] are facts only you know: fill them in.',
-            )}
+          )}
+        </div>
+        {aiBusy && (
+          <p role="status" className="mt-2 text-sm font-semibold">
+            {t('The AI is rewriting your lines. This can take a few seconds.')}
           </p>
         )}
+        {aiFailed && !aiBusy && (
+          <p role="alert" className="mt-2 text-sm font-semibold">
+            {t('The AI did not answer, so these are the built-in suggestions.')}
+          </p>
+        )}
+        <p className="mt-2 text-sm text-muted">
+          {aiAvailable
+            ? t(
+                'Uses AI (Claude Haiku). Only the lines you improve are sent, with their job title, and nothing is stored. Everything else stays in your browser.',
+              )
+            : t(
+                'These rewrites are built in your browser from rules. Words in [brackets] are facts only you know: fill them in.',
+              )}
+        </p>
       </div>
       {items.map((s) => {
         const proposed = drafts[s.id] ?? aiText[s.id] ?? s.rewrite;
@@ -114,27 +114,29 @@ export function FixTab({
         const same = proposed.trim() === s.original.trim() || !proposed.trim();
         return (
           <article key={s.id} className="card p-4 sm:p-5">
-            <ul className="flex flex-wrap gap-1.5">
-              {s.issues.map((i) => (
-                <li
-                  key={i}
-                  className="rounded-full border border-rule bg-tint px-2.5 py-0.5 text-xs font-semibold"
-                >
-                  {t(i)}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-1 text-sm text-muted">{s.where}</p>
-            <div className="mt-3 grid gap-4 md:grid-cols-2">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 text-sm text-muted wrap-anywhere">{s.where}</p>
+              <ul className="ml-auto flex flex-wrap justify-end gap-1.5">
+                {s.issues.map((i) => (
+                  <li
+                    key={i}
+                    className="rounded-full border border-rule bg-tint px-2.5 py-0.5 text-xs font-semibold"
+                  >
+                    {t(i)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-2 grid gap-3 md:grid-cols-2">
+              <div className="flex min-w-0 flex-col">
                 <p className="text-sm font-semibold text-muted">
                   {t('Original')}
                 </p>
-                <p className="mt-1 rounded-md bg-tint px-3 py-2 text-[15px] leading-relaxed">
+                <p className="mt-1 flex-1 rounded-md border border-transparent bg-tint px-3 py-2 text-[15px] leading-relaxed wrap-anywhere">
                   <Marked s={s} />
                 </p>
               </div>
-              <div>
+              <div className="flex min-w-0 flex-col">
                 <label
                   htmlFor={`fx-${s.id}`}
                   className="flex items-center gap-1.5 text-sm font-semibold text-muted"
@@ -152,29 +154,32 @@ export function FixTab({
                   value={proposed}
                   onChange={(e) => onDraft(s.id, e.target.value)}
                   placeholder={t('No automatic rewrite. Type your own version here.')}
-                  className="mt-1 text-[15px] leading-relaxed"
+                  aria-describedby={open ? `fx-${s.id}-hint` : undefined}
+                  className="mt-1 min-h-[4.25rem] flex-1 text-[15px] leading-relaxed [field-sizing:content]"
                 />
-                {open && (
-                  <p className="mt-1 text-sm text-muted">
-                    {t('Replace the [brackets] with your real numbers before applying.')}
-                  </p>
-                )}
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={same || open}
-                onClick={() => onApply(s.original, proposed.trim())}
-              >
-                <Check />
-                {t('Apply')}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => onReject(s.id)}>
-                <X />
-                {t('Reject')}
-              </Button>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {open && (
+                <p id={`fx-${s.id}-hint`} className="min-w-0 flex-1 basis-60 text-sm text-muted">
+                  {t('Replace the [brackets] with your real numbers before applying.')}
+                </p>
+              )}
+              <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto">
+                <Button size="sm" variant="ghost" onClick={() => onReject(s.id)}>
+                  <X />
+                  {t('Reject')}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={same || open}
+                  onClick={() => onApply(s.original, proposed.trim())}
+                >
+                  <Check />
+                  {t('Apply')}
+                </Button>
+              </div>
             </div>
           </article>
         );

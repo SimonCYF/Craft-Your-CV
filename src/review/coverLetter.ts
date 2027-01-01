@@ -82,7 +82,7 @@ export function generateCoverLetter(resume: Resume, ad: string, match: MatchRepo
   /* Honest notes */
   if (!company) notes.push('The company name was not found in the advert. Type it in the box above so the letter is addressed properly.');
   if (!manager) notes.push('If the advert names a hiring manager, add their name. “Dear Hiring Manager” is the fallback.');
-  if (!ad.trim()) notes.push('Paste the job advert in box 2 so the letter can quote the skills and experience that fit it.');
+  if (!ad.trim()) notes.push('Paste the job advert in the Job match step so the letter can quote the skills and experience that fit it.');
   const missing = (match?.missingTechnical ?? []).filter((m) => m.required).slice(0, 4).map((m) => m.term);
   if (missing.length) notes.push(`The advert requires ${list(missing)}, which your resume does not show. The letter does not claim them. If you have them, add them to your resume first. If not, consider one sentence on how quickly you learn new tools, backed by an example.`);
   if (match?.gaps.some((g) => /years of experience/i.test(g.title))) notes.push('Check which roles count toward the experience requirement. Lead with your strongest, most relevant achievement.');

@@ -50,8 +50,8 @@ export function LetterTab({
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
   return (
-    <div className="grid gap-4">
-      <div className="card p-4 sm:p-5">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr] xl:items-start">
+      <div className="card p-4 sm:p-5 xl:col-start-2 xl:row-start-1">
         <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{t('Cover letter')}</h2>
         <p className="mt-1 text-muted">
           {hasAd
@@ -59,10 +59,10 @@ export function LetterTab({
                 'A first draft built from your resume and the advert. It only claims what your resume shows. Edit it freely.',
               )
             : t(
-                'Paste a job advert in box 2 to tailor the letter. Until then this is a general draft.',
+                'Paste a job advert in the Job match step to tailor the letter. Until then this is a general draft.',
               )}
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
           <div>
             <label htmlFor="cl-company" className="text-sm font-bold">
               {t('Company')}
@@ -89,7 +89,7 @@ export function LetterTab({
           </div>
         </div>
       </div>
-      <div className="card p-4 sm:p-5">
+      <div className="card min-w-0 p-4 sm:p-5 xl:col-start-1 xl:row-span-2 xl:row-start-1">
         <label htmlFor="cl-text" className="sr-only">
           {t('Cover letter text')}
         </label>
@@ -129,7 +129,7 @@ export function LetterTab({
           </p>
         )}
       </div>
-      <div className="card p-4 sm:p-5">
+      <div className="card p-4 sm:p-5 xl:col-start-2 xl:row-start-2">
         <h3 className="text-lg font-semibold">{t('Check before you send')}</h3>
         <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-[15px]">
           {letter.notes.map((n, i) => (

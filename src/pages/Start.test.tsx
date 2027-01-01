@@ -43,7 +43,10 @@ describe('Start', () => {
     expect(screen.getByRole('heading', { name: 'Paste my details' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Start from scratch' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'See an example' })).toBeInTheDocument();
-    expect(screen.getAllByText(/sent to our server, then to Anthropic/)).toHaveLength(2);
+    expect(screen.getAllByText(/sent to our server, then to Anthropic/)).toHaveLength(1);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    for (const name of ['Choose a file', 'Fill in my CV'])
+      expect(screen.getByRole('button', { name })).toHaveAccessibleDescription(/Anthropic/);
   });
 
   it('starts from scratch with a blank Classic resume', async () => {
@@ -77,10 +80,10 @@ describe('Start', () => {
   it('"Read on this device only" never calls the AI and is remembered', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const { user, onCreate } = setup();
-    await user.click(screen.getAllByLabelText('Read on this device only (no AI)')[1]);
+    await user.click(screen.getByLabelText('Read on this device only (no AI)'));
     expect(localStorage.getItem('cyv-read-on-device')).toBe('1');
     expect(
-      screen.getByText('Your file is read on this device. Nothing is uploaded.'),
+      screen.getByText('Your CV is read on this device. Nothing is uploaded.'),
     ).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Paste your LinkedIn/), CV);
     await user.click(screen.getByRole('button', { name: 'Fill in my CV' }));
