@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
@@ -42,6 +42,16 @@ export function moved<T>(items: T[], from: number, to: number): T[] {
   return next;
 }
 
+/* Compares the leading edge, not the centre: an open row is far taller than its neighbours, so its centre would never pass theirs */
+const closestEdge: CollisionDetection = ({ active, collisionRect, droppableRects, droppableContainers }) => {
+  const start = droppableRects.get(active.id);
+  const edge = start && collisionRect.top > start.top ? 'bottom' : 'top';
+  return droppableContainers.flatMap(({ id }) => {
+    const rect = droppableRects.get(id);
+    return rect ? [{ id, data: { value: Math.abs(rect[edge] - collisionRect[edge]) } }] : [];
+  }).sort((a, b) => a.data.value - b.data.value);
+};
+
 /** Wraps a vertical list whose rows can be dragged by their handle (mouse, touch, or keyboard: Space, arrows, Space). */
 export function Sortable({ ids, onMove, children }: { ids: string[]; onMove: (from: number, to: number) => void; children: ReactNode }) {
   const sensors = useSensors(
@@ -55,7 +65,7 @@ export function Sortable({ ids, onMove, children }: { ids: string[]; onMove: (fr
     if (from >= 0 && to >= 0) onMove(from, to);
   };
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={end}>
+    <DndContext sensors={sensors} collisionDetection={closestEdge} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={end}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>{children}</SortableContext>
     </DndContext>
   );
@@ -88,82 +98,64 @@ export function DragHandle({ what }: { what: string }) {
 
 /* ---------- Panels and lists ---------- */
 
-export function Panel({ title, children, defaultOpen = false, actions, handle, level = 'section' }: {
-  title: string; children: ReactNode; defaultOpen?: boolean; actions?: ReactNode; handle?: ReactNode; level?: 'section' | 'item';
-}) {
+/** A quiet "show more" switch for fields most people leave alone. Open at the start only when asked. */
+export function More({ label, defaultOpen = false, children }: { label: string; defaultOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
-  const item = level === 'item';
   return (
-    <div className={cn(item ? 'rounded-lg border bg-paper px-1' : 'border-b border-rule', item && (open ? 'border-ink' : 'border-rule'))}>
-      <div className="flex items-center gap-0.5">
-        {handle}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen(!open)}
-          className={cn('flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left font-bold', item ? 'pl-1 text-base' : 'text-lg')}
-        >
-          {open ? <Minus className="size-4 shrink-0 text-muted" /> : <Plus className="size-4 shrink-0 text-muted" />}
-          <span className="truncate">{title}</span>
-        </button>
-        {actions}
-      </div>
-      <div id={id} hidden={!open} className={cn('grid grid-cols-1 gap-3.5', item ? 'px-1 pb-3 sm:px-2' : 'pb-5')}>
-        {open ? children : null}
-      </div>
+    <div>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex min-h-11 items-center gap-2 rounded-md text-left text-sm font-semibold text-muted hover:text-ink">
+        <ChevronDown className={cn('size-4 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+        {label}
+      </button>
+      <div id={id} hidden={!open} className="grid grid-cols-1 gap-3.5 pt-2">{open ? children : null}</div>
     </div>
   );
 }
 
-/** A titled block that opens and closes. `summary` is a one-line hint of what is inside (shown while closed or open). */
-export function Disclosure({ title, summary, count, children, open, onOpenChange, anchor, alwaysOpen }: {
-  title: string; summary?: string; count?: number; children: ReactNode;
-  open?: boolean; onOpenChange?: (open: boolean) => void; anchor?: string;
-  /** A card that is never collapsed: no toggle button, just a heading. */
-  alwaysOpen?: boolean;
+/** One entry of a list (a job, a link): a hairline row that opens in place. */
+function Panel({ index, title, children, defaultOpen, actions, handle, onOpen }: {
+  index: number; title: string; children: ReactNode; defaultOpen: boolean; actions: ReactNode; handle: ReactNode; onOpen?: () => void;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
   const id = useId();
-  const isOpen = alwaysOpen || !!open;
   return (
-    <section id={anchor} className={cn('card mt-4 scroll-mt-3', !alwaysOpen && isOpen && 'border-ink')}>
-      {alwaysOpen ? (
-        <h2 className="px-4 pt-4 text-lg font-semibold sm:px-5 sm:pt-5">{title}</h2>
-      ) : (
-        <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpenChange?.(!isOpen)} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-2 text-left hover:bg-tint sm:px-5">
-          <ChevronDown className={cn('size-5 shrink-0 text-muted transition-transform', isOpen && 'rotate-180')} aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block text-lg font-semibold">{title}</span>
-            {summary ? <span className="block truncate text-sm text-muted">{summary}</span> : null}
-          </span>
-          {count !== undefined ? <span className="rounded-full bg-tint px-2.5 text-sm font-semibold">{count}</span> : null}
+    <div data-entry={index} className="scroll-mt-20 border-b border-rule">
+      <div className="flex items-center gap-0.5">
+        {handle}
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { setOpen(!open); if (!open) onOpen?.(); }}
+          className={cn('flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md pl-1 text-left text-base hover:bg-paper', open ? 'font-bold' : 'font-medium')}>
+          {open ? <Minus className="size-4 shrink-0 text-muted" aria-hidden /> : <Plus className="size-4 shrink-0 text-muted" aria-hidden />}
+          <span className="truncate">{title}</span>
         </button>
-      )}
-      <div id={id} hidden={!isOpen} className={cn('px-4 pb-4 sm:px-5 sm:pb-5', !alwaysOpen && 'border-t border-rule')}>{isOpen ? children : null}</div>
-    </section>
+        {actions}
+      </div>
+      <div id={id} hidden={!open} className="grid grid-cols-1 gap-3.5 pb-8 pt-1">{open ? children : null}</div>
+    </div>
   );
 }
 
-/** One section in the accordion: a row you press to open its editor below. Drag handle and remove sit beside it, quietly. */
+/** One row of the editor's list: press the title to open its form below. Drag handle and remove sit beside it, quietly. */
 export function AccordionRow({ id, title, status, open, onToggle, handle, actions, children }: {
   id: string; title: string; status: string; open: boolean; onToggle: () => void; handle?: ReactNode; actions?: ReactNode; children: ReactNode;
 }) {
   const panel = useId();
   return (
-    <div id={id} className={cn('card mt-2 scroll-mt-3 px-1', open && 'border-ink')}>
-      <div className="flex items-center gap-0.5">
-        {handle}
-        <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-2 text-left hover:bg-tint">
-          <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-bold">{title}</span>
-            <span className="block truncate text-sm text-muted">{status}</span>
-          </span>
-        </button>
+    <div id={id} className="scroll-mt-20 border-b border-rule">
+      <div className="flex items-center gap-0.5 py-1">
+        {handle ?? <span className="w-9 shrink-0 pointer-coarse:w-11" aria-hidden />}
+        <h2 className="flex min-w-0 flex-1">
+          <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-2 text-left hover:bg-paper">
+            <span className="min-w-0 flex-1">
+              <span className={cn('block truncate font-bold', open && 'text-xl')}>{title}</span>
+              <span className="block truncate text-sm font-normal text-muted">{status}</span>
+            </span>
+            <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+          </button>
+        </h2>
         {actions}
       </div>
-      <div id={panel} hidden={!open} className="grid grid-cols-1 gap-3.5 px-1 pb-4 pt-2 sm:px-2">{open ? children : null}</div>
+      <div id={panel} data-body hidden={!open} className="grid grid-cols-1 gap-3.5 pb-6 pt-2 sm:pl-10.5 sm:pointer-coarse:pl-12.5">{open ? children : null}</div>
     </div>
   );
 }
@@ -174,10 +166,11 @@ export function RemoveButton({ what, onRemove, quiet }: { what: string; onRemove
 }
 
 /** A list you can add to, drag into order and remove from: jobs, projects, links, skill groups… */
-export function ListEditor<T>({ items, onChange, noun, label, blank, children, initialIndex = -1 }: {
+export function ListEditor<T>({ items, onChange, noun, label, blank, children, initialIndex = -1, onOpen }: {
   items: T[]; onChange: (items: T[]) => void; noun: string; label: (item: T) => string; blank: () => T;
   children: (item: T, set: (patch: Partial<T>) => void) => ReactNode;
   initialIndex?: number;
+  /** The person opened an entry */ onOpen?: (index: number) => void;
 }) {
   const t = useT();
   const say = useToast();
@@ -191,13 +184,15 @@ export function ListEditor<T>({ items, onChange, noun, label, blank, children, i
   const ids = items.map((_, i) => `${stamp}-${i}`);
   return (
     <div className="grid grid-cols-1 gap-2">
+      <div>
       <Sortable ids={ids} onMove={(from, to) => change(moved(items, from, to))}>
         {items.map((item, i) => {
           const name = label(item) || t('New {noun}', { noun: t(noun) });
           return (
             <SortableRow key={ids[i]} id={ids[i]}>
               <Panel
-                level="item"
+                index={i}
+                onOpen={() => onOpen?.(i)}
                 title={name}
                 defaultOpen={i === justAdded}
                 handle={<DragHandle what={name} />}
@@ -216,6 +211,7 @@ export function ListEditor<T>({ items, onChange, noun, label, blank, children, i
           );
         })}
       </Sortable>
+      </div>
       <div><Button size="sm" onClick={() => change([...items, blank()], items.length)}><Plus />{t('Add {noun}', { noun: t(noun) })}</Button></div>
     </div>
   );

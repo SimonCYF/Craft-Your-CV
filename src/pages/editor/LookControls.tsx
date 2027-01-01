@@ -1,7 +1,11 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import type { Colors, PageLimit, Resume, Scale } from '@/model/types';
 import { COLOUR_PRESETS, TEMPLATES } from '@/render';
 import { contrast } from '@/render/shared';
 import { Label } from '@/components/ui/input';
+import { More } from '@/components/form';
+import { TemplateThumb } from '@/components/TemplateThumb';
 import { cn } from '@/lib/utils';
 import { COPY } from '@/copy';
 import { LOCALES, useT } from '@/i18n';
@@ -9,7 +13,7 @@ import { LOCALES, useT } from '@/i18n';
 const PAGE_CHOICES: { id: PageLimit; name: string }[] = [{ id: 0, name: 'Auto' }, { id: 1, name: '1 page' }, { id: 2, name: '2 pages' }];
 const SCALE_CHOICES: { id: Scale; name: string }[] = [{ id: 'small', name: 'Small' }, { id: 'normal', name: 'Normal' }, { id: 'large', name: 'Large' }, { id: 'xlarge', name: 'Extra large' }];
 
-/** Template, text size, page length, colours and file language. Lives in the "Customise look" disclosure. */
+/** The Design tab: template, colours, text size, page length and file language. */
 export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: {
   resume: Resume; set: (patch: Partial<Resume>) => void; setColors: (patch: Partial<Colors>) => void; pageHeight: number | null; fitFailed: boolean;
 }) {
@@ -17,21 +21,31 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
   const c = resume.style.colors;
   const limit = resume.style.pages;
   return (
-    <div className="grid grid-cols-1 gap-3.5 pt-3">
-    <fieldset className="grid gap-2">
-      <legend className="mb-1 text-[15px] font-bold">{t('Template')}</legend>
-      {TEMPLATES.map((tp) => {
-        const on = resume.style.template === tp.id;
-        return (
-          <label key={tp.id} className={cn('flex cursor-pointer items-start gap-3 rounded-md border p-3', on ? 'border-ink bg-tint ring-1 ring-ink' : 'border-rule hover:border-ink')}>
-            <input type="radio" name="template" className="mt-1 size-5 accent-ink" checked={on} onChange={() => set({ style: { ...resume.style, template: tp.id } })} />
-            <span><span className="block font-bold">{t(tp.name)}</span><span className="block text-sm text-muted">{t(tp.description)}</span></span>
-          </label>
-        );
-      })}
-    </fieldset>
+    <div className="grid grid-cols-1 gap-8">
+    <TemplatePicker resume={resume} set={set} />
+    <div className="grid gap-2">
+    <h2 className="text-lg font-semibold">{t('Colours: start from a combination')}</h2>
+    <div className="grid grid-cols-2 gap-2">
+      {COLOUR_PRESETS.map((preset) => (
+        <button key={preset.label} type="button" onClick={() => setColors({ main: preset.main, accent: preset.accent, soft: preset.soft })}
+          className="flex min-h-12 items-center gap-2.5 rounded-md border border-rule bg-paper px-2.5 py-1.5 text-left text-sm font-semibold hover:border-ink hover:bg-tint">
+          <span className="flex h-7 w-11 shrink-0 overflow-hidden rounded-sm border border-field" aria-hidden="true">
+            <i className="flex-1" style={{ background: preset.main }} /><i className="flex-1" style={{ background: preset.accent }} /><i className="flex-1" style={{ background: preset.soft }} />
+          </span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{t(preset.label)}</span>
+        </button>
+      ))}
+    </div>
+    {contrast(c.accent, c.main) < 3 ? <p role="status" className="rounded-md border border-ink p-3 text-[15px] font-semibold">{t(COPY.lowContrast)}</p> : null}
+    <More label={t('Or pick your own')}>
+      <ColourPicker label={t('Main colour')} hint={t('The large coloured areas and the headings.')} value={c.main} onChange={(main) => setColors({ main })} />
+      <ColourPicker label={t('Highlight colour')} hint={t('Buttons, underlines and small accents.')} value={c.accent} onChange={(accent) => setColors({ accent })} />
+      <ColourPicker label={t('Soft background')} hint={t('Lightly tinted areas behind the content.')} value={c.soft} onChange={(soft) => setColors({ soft })} />
+      <p className="text-sm text-muted">{t('Text switches between dark and white by itself so it stays readable.')}</p>
+    </More>
+    </div>
     <fieldset>
-      <legend className="mb-1 mt-2 text-[15px] font-bold">{t('Text size')}</legend>
+      <legend className="mb-2 text-lg font-semibold">{t('Text size')}</legend>
       <div className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-4">
         {SCALE_CHOICES.map((sc) => {
           const on = resume.style.scale === sc.id;
@@ -45,7 +59,7 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
       </div>
     </fieldset>
     <fieldset>
-      <legend className="mb-1 mt-2 text-[15px] font-bold">{t('Page length')}</legend>
+      <legend className="mb-2 text-lg font-semibold">{t('Page length')}</legend>
       <div className="grid grid-cols-3 gap-1.5">
         {PAGE_CHOICES.map((pc) => {
           const on = limit === pc.id;
@@ -65,23 +79,6 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
           : t('Fits without shrinking the text.')}
       </p>
     </fieldset>
-    <p className="mt-2 text-[15px] font-bold">{t('Colours: start from a combination')}</p>
-    <div className="grid grid-cols-2 gap-2">
-      {COLOUR_PRESETS.map((preset) => (
-        <button key={preset.label} type="button" onClick={() => setColors({ main: preset.main, accent: preset.accent, soft: preset.soft })}
-          className="flex min-h-12 items-center gap-2.5 rounded-md border border-rule bg-paper px-2.5 py-1.5 text-left text-sm font-semibold hover:border-ink hover:bg-tint">
-          <span className="flex h-7 w-11 shrink-0 overflow-hidden rounded-sm border border-field" aria-hidden="true">
-            <i className="flex-1" style={{ background: preset.main }} /><i className="flex-1" style={{ background: preset.accent }} /><i className="flex-1" style={{ background: preset.soft }} />
-          </span>
-          <span className="min-w-0 [overflow-wrap:anywhere]">{t(preset.label)}</span>
-        </button>
-      ))}
-    </div>
-    <p className="mt-2 text-[15px] font-bold">{t('Or pick your own')}</p>
-    <ColourPicker label={t('Main colour')} hint={t('The large coloured areas and the headings.')} value={c.main} onChange={(main) => setColors({ main })} />
-    <ColourPicker label={t('Highlight colour')} hint={t('Buttons, underlines and small accents.')} value={c.accent} onChange={(accent) => setColors({ accent })} />
-    <ColourPicker label={t('Soft background')} hint={t('Lightly tinted areas behind the content.')} value={c.soft} onChange={(soft) => setColors({ soft })} />
-    {contrast(c.accent, c.main) < 3 ? <p role="status" className="rounded-md border border-ink p-3 text-[15px] font-semibold">{t(COPY.lowContrast)}</p> : null}
     <div className="grid gap-1">
       <Label htmlFor="resume-lang">{t('Language of the downloaded resume')}</Label>
       <p className="text-sm text-muted">{t('Sets the fixed words in the file, such as “Contact” and “Save as PDF”. Your own text stays as you typed it.')}</p>
@@ -89,8 +86,44 @@ export function LookControls({ resume, set, setColors, pageHeight, fitFailed }: 
         {LOCALES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>
     </div>
-    <p className="text-sm text-muted">{t('Text switches between dark and white by itself so it stays readable.')}</p>
     </div>
+  );
+}
+
+/** Three pictures of the person's own CV, one per template. Only mounted while the Design tab is open. */
+function TemplatePicker({ resume, set }: { resume: Resume; set: (patch: Partial<Resume>) => void }) {
+  const t = useT();
+  const grid = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(120);
+  useEffect(() => {
+    if (!grid.current || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(([entry]) => { if (entry.contentRect.width) setWidth(Math.floor((entry.contentRect.width - 2 * 12) / 3)); });
+    watch.observe(grid.current);
+    return () => watch.disconnect();
+  }, []);
+  const looks = useMemo(() => TEMPLATES.map((tp) => ({ tp, drawn: { ...resume, style: { ...resume.style, template: tp.id } } })), [resume]);
+  const chosen = TEMPLATES.find((tp) => tp.id === resume.style.template);
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-lg font-semibold">{t('Template')}</legend>
+      <div ref={grid} className="grid grid-cols-3 gap-3">
+        {looks.map(({ tp, drawn }) => {
+          const on = resume.style.template === tp.id;
+          return (
+            <label key={tp.id} className="group grid min-w-0 cursor-pointer content-start justify-items-center gap-1.5">
+              <input type="radio" name="template" className="peer sr-only" checked={on} onChange={() => set({ style: { ...resume.style, template: tp.id } })} />
+              <span className={cn('rounded-sm peer-focus-visible:outline peer-focus-visible:outline-3 peer-focus-visible:outline-offset-4', on ? 'ring-2 ring-ink ring-offset-2 ring-offset-tint' : 'group-hover:ring-1 group-hover:ring-ink')}>
+                <TemplateThumb resume={drawn} width={width} eager />
+              </span>
+              <span className={cn('flex min-h-6 max-w-full items-center gap-1 text-center text-sm [overflow-wrap:anywhere]', on ? 'font-bold' : 'font-semibold text-muted')}>
+                {on ? <Check className="size-4 shrink-0" aria-hidden /> : null}{t(tp.name)}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {chosen ? <p className="mt-2 text-sm text-muted">{t(chosen.description)}</p> : null}
+    </fieldset>
   );
 }
 

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import Editor from './Editor';
@@ -7,10 +7,23 @@ import { I18nProvider } from '@/i18n';
 import { ToastProvider } from '@/lib/toast';
 import { blankResume, exampleResume } from '@/model/presets';
 import { downloadResume } from '@/lib/files';
+import type { PreviewHandle } from '@/components/Preview';
 import type { StoredResume } from '@/model/types';
 
 vi.mock('idb-keyval', () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => {}) }));
 vi.mock('@/lib/files', async (orig) => ({ ...(await orig<typeof import('@/lib/files')>()), downloadResume: vi.fn() }));
+/* The real preview, with its onPick captured and reveal watched */
+const link = vi.hoisted(() => ({ pick: undefined as undefined | ((part: { section: string; entry?: number }) => void), reveal: vi.fn() }));
+vi.mock('@/components/Preview', async (orig) => {
+  const real = await orig<typeof import('@/components/Preview')>();
+  const Preview = forwardRef<PreviewHandle, React.ComponentProps<typeof real.Preview>>((props, ref) => {
+    const inner = useRef<PreviewHandle>(null);
+    useEffect(() => { link.pick = props.onPick; });
+    useImperativeHandle(ref, () => ({ print: () => inner.current?.print(), reveal: link.reveal }));
+    return <real.Preview {...props} ref={inner} />;
+  });
+  return { ...real, Preview };
+});
 vi.mock('@/lib/fit', () => ({ fitToPages: vi.fn(async () => ({ ok: true, fit: 1 })) }));
 
 /** Holds the resume in state the way App does, and exposes the latest value to the test. */
@@ -49,13 +62,13 @@ describe('Editor', () => {
     await vi.waitFor(() => expect(document.querySelector('iframe')?.getAttribute('srcdoc')).toContain('Trained new hires'));
     await user.click(screen.getByRole('button', { name: 'Open full editor' }));
     expect(state().resume.profile.fullName).toBe('Jo Lim');
-    expect(screen.getByRole('button', { name: /Customise look/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Design' })).toBeInTheDocument();
   });
   it('renders the sample resume', () => {
     setup();
     expect(screen.getByLabelText('Name of this resume (only you see it)')).toHaveValue('My CV');
-    expect(screen.getByRole('button', { name: /Customise look/ })).toBeInTheDocument();
-    expect(screen.getByText('Your details')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Design' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /^Your details/ })).toBeInTheDocument();
     expect(document.querySelector('iframe')!.getAttribute('srcdoc')).toContain('Alex Tan');
     expect(screen.getByRole('button', { name: /Download/ })).toBeInTheDocument();
     expect(screen.getByText('Saved in this browser')).toBeInTheDocument();
@@ -73,10 +86,9 @@ describe('Editor', () => {
     for (const label of ['Job title', 'Email', 'Phone (optional)', 'City, country']) expect(screen.getByLabelText(label)).toBeInTheDocument();
   });
 
-  it('Add more details toggles and shows the Photo, Links and QR editors inline', async () => {
-    localStorage.clear();
-    const { user } = setup();
-    const toggle = screen.getByRole('button', { name: /Add more details/ });
+  it('More options starts closed on empty fields and shows the Photo, Links and QR editors inline', async () => {
+    const { user } = setup('saved', blankResume('classic'));
+    const toggle = screen.getByRole('button', { name: 'More options' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('Your picture')).toBeNull();
     await user.click(toggle);
@@ -89,12 +101,53 @@ describe('Editor', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('summarises what Add more details already holds', () => {
-    localStorage.clear();
-    const resume = exampleResume('classic');
-    resume.profile.links = [{ label: 'A', url: 'https://a.example' }, { label: 'B', url: 'https://b.example' }];
+  it('More options opens by itself when a hidden field has content', () => {
+    const resume = blankResume('classic');
+    resume.profile.footerNote = 'References on request';
     setup('saved', resume);
-    expect(screen.getByRole('button', { name: /Add more details/ })).toHaveTextContent('2 links');
+    expect(screen.getByRole('button', { name: 'More options' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Small text at the bottom (optional)')).toHaveValue('References on request');
+  });
+
+  it('picking an entry in the preview opens it and focuses its first field, even when its section is already open', async () => {
+    const { state, user } = setup();
+    const section = state().resume.sections.find((s) => s.type === 'timeline' && s.items.length > 1)!;
+    if (section.type !== 'timeline') throw new Error('no timeline');
+    link.reveal.mockClear();
+    await user.click(screen.getByRole('tab', { name: 'Design' }));
+    act(() => link.pick!({ section: section.id, entry: 1 }));
+    expect(screen.getByRole('tab', { name: 'Content' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: new RegExp('^' + section.title) })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Title')).toHaveValue(section.items[1].title);
+    expect(screen.getByLabelText('Title')).toHaveFocus();
+    act(() => link.pick!({ section: section.id, entry: 0 }));
+    expect(screen.getByLabelText('Title')).toHaveValue(section.items[0].title);
+    expect(screen.getByLabelText('Title')).toHaveFocus();
+    expect(link.reveal).not.toHaveBeenCalled();
+    act(() => link.pick!({ section: 'details' }));
+    expect(screen.getByLabelText('Full name')).toHaveFocus();
+  });
+
+  it('shows on the CV what is opened in the form, and not on page load', async () => {
+    link.reveal.mockClear();
+    const { state, user } = setup();
+    const section = state().resume.sections.find((s) => s.type === 'timeline')!;
+    if (section.type !== 'timeline') throw new Error('no timeline');
+    expect(link.reveal).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: new RegExp('^' + section.title) }));
+    expect(link.reveal).toHaveBeenLastCalledWith({ section: section.id });
+    await user.click(screen.getByRole('button', { name: [section.items[0].title, section.items[0].org].join(', ') }));
+    expect(link.reveal).toHaveBeenLastCalledWith({ section: section.id, entry: 0 });
+  });
+
+  it('the Next step button opens the row and focuses the empty field', async () => {
+    const { user } = setup('saved', blankResume('classic'));
+    await user.click(screen.getByRole('button', { name: /^Your details/ }));
+    await user.click(screen.getByRole('button', { name: 'Open your details' }));
+    expect(screen.getByLabelText('Full name')).toHaveFocus();
+    await user.type(screen.getByLabelText('Full name'), 'Jo');
+    await user.click(screen.getByRole('button', { name: 'Open your details' }));
+    expect(screen.getByLabelText('Email')).toHaveFocus();
   });
 
   it('opens one section at a time and shows a status on each row', async () => {
@@ -107,11 +160,13 @@ describe('Editor', () => {
     expect(a).toHaveTextContent(/Empty|\d+ (entry|entries|item|items|picture|pictures)|\S/);
     await user.click(a);
     expect(a).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByLabelText('Section title')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Rename section' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Rename section' }));
+    expect(screen.getByLabelText('Section title')).toHaveValue(first.title);
     await user.click(b);
     expect(a).toHaveAttribute('aria-expanded', 'false');
     expect(b).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByLabelText('Section title')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Rename section' })).toHaveLength(1);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -123,16 +178,17 @@ describe('Editor', () => {
     expect(screen.getByRole('button', { name: /^Co-curricular activities/ })).toHaveTextContent('Empty');
   });
 
-  it('Customise look is collapsed by default and remembers being opened', async () => {
-    localStorage.clear();
+  it('keeps the look controls on the Design tab', async () => {
     const { user } = setup();
-    const look = screen.getByRole('button', { name: /Customise look/ });
-    expect(look).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Text size')).toBeNull();
-    await user.click(look);
-    expect(look).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('radio', { name: 'Bold' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Design' }));
     expect(screen.getByText('Text size')).toBeInTheDocument();
-    expect(localStorage.getItem('cyv.lookOpen')).toBe('1');
+    expect(screen.getByRole('radio', { name: 'Classic' })).toBeChecked();
+    expect(screen.queryByRole('button', { name: /^Your details/ })).toBeNull();
+    expect(screen.queryByLabelText('Main colour')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Or pick your own' }));
+    expect(screen.getByLabelText('Main colour')).toBeInTheDocument();
   });
 
   it('renaming the resume goes through onChange', async () => {
@@ -187,8 +243,9 @@ describe('Editor', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('switches template from above the preview', async () => {
+  it('switches template from the Design tab', async () => {
     const { state, user } = setup();
+    await user.click(screen.getByRole('tab', { name: 'Design' }));
     await user.click(screen.getByRole('radio', { name: 'Bold' }));
     expect(state().resume.style.template).toBe('bold');
   });

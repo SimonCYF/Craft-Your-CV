@@ -2,16 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Check, ClipboardCheck, Eye, FileText, Loader2, Monitor, PencilLine, Printer, Smartphone } from 'lucide-react';
 import type { Colors, LinkItem, Profile, QuickStep, Resume, Section, StoredResume } from '@/model/types';
 import { blankSection } from '@/model/normalize';
-import { TEMPLATES, renderResume } from '@/render';
+import { renderResume } from '@/render';
 import { Tabs } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { AccordionRow, DragHandle, Disclosure, Field, ImageField, ListEditor, Pair, RemoveButton, Sortable, SortableRow, moved } from '@/components/form';
+import { AccordionRow, DragHandle, Field, ImageField, ListEditor, More, Pair, RemoveButton, Sortable, SortableRow, moved } from '@/components/form';
 import { DownloadMenu } from '@/components/DownloadMenu';
 import { nextStep } from '@/lib/nextStep';
 import { findExampleLeftovers, type Leftover } from '@/lib/exampleLeftovers';
-import { Preview, type PreviewHandle } from '@/components/Preview';
+import { Preview, type CvPart, type PreviewHandle } from '@/components/Preview';
 import { useToast } from '@/lib/toast';
 import { fitToPages } from '@/lib/fit';
 import { downloadResume, readPhoto } from '@/lib/files';
@@ -36,12 +36,7 @@ interface Props {
 /** Printable height of one A4 page (px at 96 dpi, after the template's print margins). Bold prints as one tall web page, so it has none. */
 const PAGE_HEIGHT: Record<StoredResume['resume']['style']['template'], number | null> = { classic: 1017, sidebar: 1081, bold: null };
 const SAVE_TEXT: Record<SaveState, string> = { saved: 'Saved in this browser', saving: 'Saving…', failed: 'Not saved' };   // English keys; translated where shown
-const MORE_KEY = 'cyv.moreOpen';
-const LOOK_KEY = 'cyv.lookOpen';
 const QUICK_STEPS: QuickStep[] = ['Your details', 'Experience', 'Education', 'Skills'];
-/** Disclosures start closed; the last choice is remembered. Storage can be blocked, so every access is guarded. */
-const readOpen = (key: string) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
-const saveOpen = (key: string, open: boolean) => { try { localStorage.setItem(key, open ? '1' : '0'); } catch { /* not remembered */ } };
 
 export default function Editor({ item, saveState, onChange, onBack, onReview, initialSection, initialEntry }: Props) {
   const say = useToast();
@@ -56,6 +51,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
     onChange({ resume: { ...resume, sections, style: { ...resume.style, lang: locale } } });
   }, [locale]);   // eslint-disable-line react-hooks/exhaustive-deps
   const preview = useRef<PreviewHandle>(null);
+  const formPane = useRef<HTMLDivElement>(null);
   const [phone, setPhone] = useState(false);
   const [pageView, setPageView] = useState(true);
   const [pages, setPages] = useState<number | null>(null);
@@ -100,42 +96,71 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
       setSections(now);
     } } });
   };
-  const [moreOpen, setMoreOpen] = useState(() => readOpen(MORE_KEY));
-  const [lookOpen, setLookOpen] = useState(() => readOpen(LOOK_KEY));
-  const [openSection, setOpenSection] = useState(initialSection ?? null);   // one at a time
+  const [tab, setTab] = useState<'content' | 'design'>('content');
+  const [openRow, setOpenRow] = useState<string | null>(initialSection ?? 'details');   // one at a time: 'details' or a section id
+  /* A request to show one part of the form. `n` remounts that section's form so the wanted entry is open even if the section already was. */
+  const [jump, setJump] = useState<(CvPart & { n: number; focus?: string }) | null>(initialSection ? { section: initialSection, entry: initialEntry, n: 0 } : null);
+  const jumpTo = (part: CvPart, focus?: string) => {
+    setTab('content');
+    setPane('edit');
+    setOpenRow(part.section);
+    setJump({ ...part, focus, n: (jump?.n ?? 0) + 1 });
+  };
   const quickStep = initialSection ? null : item.quickStep ?? null;
   const quickHeading = useRef<HTMLHeadingElement>(null);
   const quickIndex = quickStep ? QUICK_STEPS.indexOf(quickStep) : -1;
-  const quickSection = resume.sections.find((s) =>
-    retitle(s.title, 'en') === quickStep && s.type === (quickStep === 'Skills' ? 'tags' : 'timeline'),
+  const sectionFor = (step: QuickStep) => resume.sections.find((s) =>
+    retitle(s.title, 'en') === step && s.type === (step === 'Skills' ? 'tags' : 'timeline'),
   );
+  const quickSection = quickStep ? sectionFor(quickStep) : undefined;
   const changeQuickStep = (step: QuickStep) => {
+    setJump(null);
     onChange({ quickStep: step });
     setPane('edit');
     requestAnimationFrame(() => quickHeading.current?.focus());
   };
-  const hint = nextStep(resume);
+  const FIELD = 'input:not([type=file], [type=radio], [type=color]), textarea';
   /* Smooth scrolling is skipped on purpose: 'auto' respects people who ask for less motion and never fights the accordion */
-  const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView?.({ behavior: 'auto', block: 'start' }));
   useEffect(() => {
-    if (initialSection) scrollTo('section-' + initialSection);
-  }, [initialSection]);
-  const toggleSection = (id: string) => {
-    const next = openSection === id ? null : id;
-    setOpenSection(next);
-    if (next) scrollTo('section-' + id);
-  };
-  const goTo = (target: 'details' | 'sections') => {
-    setPane('edit');
-    if (target === 'details') {
-      if (hint?.id === 'summary') { setMoreOpen(true); saveOpen(MORE_KEY, true); scrollTo('group-more'); } else scrollTo('group-details');
-      return;
+    if (!jump) return;
+    const row = document.getElementById(quickStep ? 'quick-card' : jump.section === 'details' ? 'group-details' : 'section-' + jump.section);
+    const scope = (jump.entry === undefined ? null : row?.querySelector(`[data-entry="${jump.entry}"]`)) ?? row;
+    scope?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+    if (!jump.focus) return;
+    const target = scope?.querySelector<HTMLElement>(jump.focus) ?? scope?.querySelector<HTMLElement>(FIELD)
+      ?? scope?.querySelector<HTMLElement>('[data-body] button[aria-expanded]') ?? scope?.querySelector<HTMLElement>('[data-body] button');
+    target?.focus({ preventScroll: true });
+  }, [jump]);   // eslint-disable-line react-hooks/exhaustive-deps
+  /* Show on the CV what was just opened in the form, unless the preview is the hidden pane of a small screen */
+  const reveal = (part: CvPart) => { if (!window.matchMedia?.('(max-width: 1023px)').matches) preview.current?.reveal(part); };
+  const toggleRow = (id: string) => {
+    const next = openRow === id ? null : id;
+    setOpenRow(next);
+    setJump(null);
+    if (next) {
+      reveal({ section: id });
+      requestAnimationFrame(() => document.getElementById(id === 'details' ? 'group-details' : 'section-' + id)?.scrollIntoView?.({ behavior: 'auto', block: 'start' }));
     }
-    const secs = resume.sections;
-    const bare = secs.find((s) => s.type === 'timeline' && s.items.some((i) => (i.title.trim() || i.org.trim()) && !i.bullets.some((b) => b.trim()) && !i.body.trim() && !i.points.length));
-    const wanted = hint?.id === 'bullets' ? bare : hint?.id === 'skills' ? secs.find((s) => s.type === 'tags') : undefined;
-    const pickSection = wanted ?? secs.find((s) => sectionSummary(s, t) === t('Empty'));
-    if (pickSection) { setOpenSection(pickSection.id); scrollTo('section-' + pickSection.id); } else scrollTo('group-sections');
+  };
+  const onPick = (part: CvPart) => {
+    if (!quickStep) return jumpTo(part, FIELD);
+    const step = part.section === 'details' ? 'Your details' : QUICK_STEPS.find((q) => sectionFor(q)?.id === part.section);
+    if (!step) return;
+    onChange({ quickStep: step });
+    setPane('edit');
+    setJump({ ...part, focus: FIELD, n: (jump?.n ?? 0) + 1 });
+  };
+  const hint = nextStep(resume);
+  const goNext = () => {
+    if (!hint) return;
+    const section = hint.target === 'details' ? 'details' : hint.section ?? resume.sections.find((s) => sectionSummary(s, t) === t('Empty'))?.id;
+    if (!section) { document.getElementById('add-section')?.querySelector('button')?.focus(); return; }
+    const focus = hint.id === 'summary' ? 'textarea'
+      : hint.id === 'contact' ? (resume.profile.fullName.trim() ? 'input[type=email]' : 'input')
+      : hint.id === 'bullets' ? 'textarea[aria-label]'
+      : FIELD;
+    jumpTo({ section, entry: hint.entry }, focus);
+    reveal({ section, entry: hint.entry });
   };
   const download = () => { downloadResume(resume, item.name); say(t(COPY.downloadDone)); };
   /* Example text left in the CV: ask once before PDF or .html, never block */
@@ -154,6 +179,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
   ];
 
   const p = resume.profile;
+  const hasMore = !!(p.headline.trim() || p.photo || p.links.length || p.qrUrl || p.qrLabel.trim() || p.footerNote.trim());
   /* Reads a picked picture, then hands the result on; tells the person if the file was not a picture */
   const pick: PickImage = (read, then) => async (file) => { try { then(await read(file)); } catch { say(t(COPY.photoFailed)); } };
   /* One column, then phone beside city, then (wide tablets) name | job title and email | phone. Bottom-aligned because Job title has a hint. */
@@ -215,8 +241,14 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
       ) : null}
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
-        <div className={cn('relative min-h-0 overflow-y-auto bg-tint px-3 pb-10 pt-4 sm:px-4 lg:border-r lg:border-rule lg:pb-16', pane === 'preview' && 'hidden lg:block')}>
-          <div className="mx-auto max-w-3xl [&>:first-child]:mt-0">
+        <div ref={formPane} className={cn('relative min-h-0 overflow-y-auto bg-tint pb-10 lg:border-r lg:border-rule lg:pb-16', pane === 'preview' && 'hidden lg:block')}>
+          {!quickStep && (
+            <div className="sticky top-0 z-20 bg-tint px-3 py-3 sm:px-4">
+              <Tabs label={`${t('Content')} / ${t('Design')}`} value={tab} onChange={(id) => { setTab(id); if (formPane.current) formPane.current.scrollTop = 0; }} className="mx-auto max-w-3xl"
+                items={[{ id: 'content', label: t('Content') }, { id: 'design', label: t('Design') }]} />
+            </div>
+          )}
+          <div className={cn('mx-auto max-w-3xl px-3 sm:px-4', quickStep && 'pt-4')}>
           {quickStep ? (
             <>
               <nav aria-label={t('Build your resume')} className="grid grid-cols-4 gap-2">
@@ -228,14 +260,15 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
                   </button>
                 ))}
               </nav>
-              <section className="card mt-3 grid grid-cols-1 gap-3 p-4 sm:p-5">
+              <section id="quick-card" className="card mt-3 grid grid-cols-1 gap-3 p-4 sm:p-5">
                 <h2 ref={quickHeading} tabIndex={-1} className="text-lg font-semibold">{t(quickStep)}</h2>
                 {quickStep === 'Your details' ? contactFields : (
                   <>
                     {quickStep === 'Experience' && <p className="text-sm text-muted">{t('Start with your most recent job, internship, volunteer role or project.')}</p>}
                     {quickStep === 'Education' && <p className="text-sm text-muted">{t('Add a qualification if it helps your application, or move on to Skills.')}</p>}
                     {quickSection ? (
-                      <SectionForm key={quickSection.id} section={quickSection} onChange={(patch) => setSection(quickSection.id, patch)} pick={pick} quick={quickStep} />
+                      <SectionForm key={`${quickSection.id}-${jump?.section === quickSection.id ? jump.n : 0}`} section={quickSection} onChange={(patch) => setSection(quickSection.id, patch)} pick={pick} quick={quickStep}
+                        initialEntry={jump?.section === quickSection.id ? jump.entry : undefined} />
                     ) : (
                       <Button size="sm" onClick={() => setSections([...resume.sections, blankSection(quickStep === 'Skills' ? 'tags' : 'timeline', t(quickStep))])}>{t('Add section')}</Button>
                     )}
@@ -249,32 +282,36 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
                 )}
                 <Button variant="ghost" className="text-muted max-sm:basis-full" onClick={() => {
                   onChange({ quickStep: null });
-                  goTo(quickStep === 'Your details' ? 'details' : 'sections');
+                  setOpenRow(quickStep === 'Your details' ? 'details' : quickSection?.id ?? 'details');
+                  setJump(null);
                 }}>{t('Open full editor')}</Button>
               </div>
             </>
-          ) : <>
-          {hint ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-sand p-3">
-              <p className="min-w-40 flex-1 text-[15px]"><span className="font-bold">{t('Next step')}: </span>{t(hint.message, hint.params)}</p>
-              <Button size="sm" onClick={() => goTo(hint.target)}>{t(hint.action)}</Button>
+          ) : tab === 'design' ? (
+            <div className="pt-2">
+              <LookControls resume={resume} set={set} setColors={setColors} pageHeight={pageHeight} fitFailed={fitFailedShown} />
             </div>
           ) : null}
+          {/* Hidden, not unmounted, on the Design tab, so open entries stay open */}
+          {!quickStep && <div hidden={tab !== 'content'}>
+          {hint ? (
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-sand p-3">
+              <p className="min-w-40 flex-1 text-[15px]"><span className="font-bold">{t('Next step')}: </span>{t(hint.message, hint.params)}</p>
+              <Button size="sm" onClick={goNext}>{t(hint.action)}</Button>
+            </div>
+          ) : null}
+          <p className="pb-1 text-sm text-muted">{t('Click any part of the CV to edit it.')}</p>
 
-          <Disclosure alwaysOpen anchor="group-details" title={t('Your details')}>
-            <div className="pt-2">{contactFields}</div>
-          </Disclosure>
-
-          <Disclosure anchor="group-more" title={t('Add more details')} summary={moreSummary(p, t)} open={moreOpen} onOpenChange={(v) => { setMoreOpen(v); saveOpen(MORE_KEY, v); }}>
-            <div className="grid grid-cols-1 gap-3.5 pt-3">
+          <AccordionRow id="group-details" title={t('Your details')} status={[p.fullName, p.email].filter((x) => x.trim()).join(' · ') || t('Empty')} open={openRow === 'details'} onToggle={() => toggleRow('details')}>
+            {contactFields}
+            <Field label={t('One or two sentences about you')} multiline placeholder={t('Say what you do and who you do it for, in one or two sentences.')} value={p.summary} onChange={(summary) => setProfile({ summary })} />
+            <More label={t('More options')} defaultOpen={hasMore}>
               <Field label={t('Line under your name')} placeholder={t('Optional. Replaces the job title under your name.')} value={p.headline} onChange={(headline) => setProfile({ headline })} />
-              <Field label={t('One or two sentences about you')} multiline placeholder={t('Say what you do and who you do it for, in one or two sentences.')} value={p.summary} onChange={(summary) => setProfile({ summary })} />
-              <Field label={t('Small text at the bottom (optional)')} value={p.footerNote} onChange={(footerNote) => setProfile({ footerNote })} />
-              <h3 className="border-t border-rule pt-3 text-base font-bold">{t('Photo (optional)')}</h3>
+              <h3 className="pt-3 text-base font-bold">{t('Photo (optional)')}</h3>
               <ImageField label={t('Your picture')} shape="portrait" value={p.photo}
                 hint={t('A head-and-shoulders portrait works best. It is cropped to 4:5 and stored inside the resume file. The resume looks fine without one.')}
                 onPick={pick(readPhoto, (photo) => setProfile({ photo }))} onRemove={() => setProfile({ photo: '' })} />
-              <h3 className="border-t border-rule pt-3 text-base font-bold">{t('Links (GitHub, LinkedIn, portfolio)')}</h3>
+              <h3 className="pt-3 text-base font-bold">{t('Links (GitHub, LinkedIn, portfolio)')}</h3>
               <ListEditor<LinkItem> items={p.links} onChange={(links) => setProfile({ links })} noun="link" label={(l) => l.label} blank={() => ({ label: '', url: '' })}>
                 {(l, s) => (<>
                   <Pair>
@@ -283,7 +320,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
                   </Pair>
                 </>)}
               </ListEditor>
-              <h3 className="border-t border-rule pt-3 text-base font-bold">{t('QR code (optional)')}</h3>
+              <h3 className="pt-3 text-base font-bold">{t('QR code (optional)')}</h3>
               <Field label={t('Web address the code opens')} type="url" hint={t('People scan it with their phone camera. Handy on a printed resume. Leave empty for no code.')} value={p.qrUrl} onChange={(qrUrl) => setProfile({ qrUrl })} />
               {p.links.filter((l) => l.label && l.url).length ? (
                 <div className="flex flex-wrap gap-2">
@@ -294,73 +331,41 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
               ) : null}
               <Field label={t('Text beside the code')} hint={t('For example: Scan for my LinkedIn.')} value={p.qrLabel} onChange={(qrLabel) => setProfile({ qrLabel })} />
               {p.qrUrl.length > 300 ? <p role="status" className="rounded-md border border-ink p-3 text-[15px] font-semibold">{t(COPY.qrTooLong)}</p> : null}
-            </div>
-          </Disclosure>
+              <Field label={t('Small text at the bottom (optional)')} value={p.footerNote} onChange={(footerNote) => setProfile({ footerNote })} />
+            </More>
+          </AccordionRow>
 
-          <section id="group-sections" className="mt-6 scroll-mt-3">
-            <h2 className="text-lg font-semibold">{t('Sections')}</h2>
-            <p className="text-sm text-muted">{t('Open one to fill it in. Drag the handle to reorder.')}</p>
-            {resume.sections.length === 0 ? <p className="py-4 text-muted">{t('No sections yet. Add the first one below.')}</p> : null}
-            <div>
-              <Sortable ids={resume.sections.map((s) => s.id)} onMove={(from, to) => setSections(moved(resume.sections, from, to))}>
-                {resume.sections.map((s, index) => {
-                  const what = t('{title} section', { title: s.title || t('untitled') });
-                  return (
-                    <SortableRow key={s.id} id={s.id}>
-                      <AccordionRow id={'section-' + s.id} title={s.title || t('Untitled section')} status={sectionSummary(s, t)} open={openSection === s.id} onToggle={() => toggleSection(s.id)}
-                        handle={<DragHandle what={what} />}
-                        actions={<RemoveButton quiet what={what} onRemove={() => removeSection(s, index)} />}>
-                        <SectionForm section={s} onChange={(patch) => setSection(s.id, patch)} pick={pick} initialEntry={s.id === initialSection ? initialEntry : undefined} />
-                      </AccordionRow>
-                    </SortableRow>
-                  );
-                })}
-              </Sortable>
-            </div>
-            <div className="pt-3">
-              <AddSection onAdd={(type, title) => setSections([...resume.sections, blankSection(type, title)])} />
-            </div>
-          </section>
-
-          <Disclosure anchor="group-look" title={t('Customise look')} summary={t('Text size, page length, colours')} open={lookOpen} onOpenChange={(v) => { setLookOpen(v); saveOpen(LOOK_KEY, v); }}>
-            <LookControls resume={resume} set={set} setColors={setColors} pageHeight={pageHeight} fitFailed={fitFailedShown} />
-          </Disclosure>
-          </>}
+          <div>
+            <Sortable ids={resume.sections.map((s) => s.id)} onMove={(from, to) => setSections(moved(resume.sections, from, to))}>
+              {resume.sections.map((s, index) => {
+                const what = t('{title} section', { title: s.title || t('untitled') });
+                const wanted = jump?.section === s.id ? jump : null;
+                return (
+                  <SortableRow key={s.id} id={s.id}>
+                    <AccordionRow id={'section-' + s.id} title={s.title || t('Untitled section')} status={sectionSummary(s, t)} open={openRow === s.id} onToggle={() => toggleRow(s.id)}
+                      handle={<DragHandle what={what} />}
+                      actions={<RemoveButton quiet what={what} onRemove={() => removeSection(s, index)} />}>
+                      <SectionForm key={wanted?.n ?? 0} section={s} onChange={(patch) => setSection(s.id, patch)} pick={pick} initialEntry={wanted?.entry} onEntry={(entry) => reveal({ section: s.id, entry })} />
+                    </AccordionRow>
+                  </SortableRow>
+                );
+              })}
+            </Sortable>
+          </div>
+          {resume.sections.length === 0 ? <p className="pt-4 text-muted">{t('No sections yet. Add the first one below.')}</p> : null}
+          <div id="add-section" className="pt-4">
+            <AddSection onAdd={(type, title) => setSections([...resume.sections, blankSection(type, title)])} />
+          </div>
+          </div>}
           </div>
         </div>
 
         <div className={cn('flex min-h-0 flex-col', pane === 'edit' && 'hidden lg:flex')}>
-          <div className="@container border-b border-rule bg-paper">
-            <div className="flex min-h-15 flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
-              {!quickStep && <fieldset className="flex min-w-0 flex-1 basis-52 items-center gap-2">
-                <legend className="sr-only">{t('Template')}</legend>
-                <span className="hidden text-sm font-semibold @2xl:inline" aria-hidden>{t('Template')}</span>
-                <div className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-lg bg-rule/70 p-1 sm:max-w-md">
-                  {TEMPLATES.map((tp) => {
-                    const on = resume.style.template === tp.id;
-                    return (
-                      <label key={tp.id} className={cn('flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-md px-1 text-center text-sm font-semibold transition-colors [overflow-wrap:anywhere] pointer-coarse:min-h-11 has-[:focus-visible]:outline has-[:focus-visible]:outline-3', on ? 'bg-ink text-paper' : 'text-muted hover:bg-paper hover:text-ink')}>
-                        <input type="radio" name="template-quick" className="sr-only" checked={on} onChange={() => set({ style: { ...latest.get().style, template: tp.id } })} />
-                        {t(tp.name)}
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>}
-              <div className="ml-auto flex shrink-0 gap-1" role="group" aria-label={t('Preview size')}>
-                {pageHeight ? <Button size="sm" title={t('Page view')} className="max-xl:min-w-11 max-xl:px-2" variant={pageView && !phone ? 'primary' : 'ghost'} aria-pressed={pageView && !phone} onClick={() => { setPageView(true); setPhone(false); }}><FileText /><span className="max-xl:sr-only">{t('Page view')}</span></Button> : null}
-                {/* A paged CV has nothing to show in a "desktop" view on a small screen */}
-                <Button size="sm" title={t('Desktop')} className={pageHeight ? 'max-lg:hidden max-xl:min-w-11 max-xl:px-2' : 'max-xl:min-w-11 max-xl:px-2'} variant={!phone && !(pageView && pageHeight) ? 'primary' : 'ghost'} aria-pressed={!phone && !(pageView && !!pageHeight)} onClick={() => { setPageView(false); setPhone(false); }}><Monitor /><span className="max-xl:sr-only">{t('Desktop')}</span></Button>
-                <Button size="sm" title={t('Phone')} className="max-xl:min-w-11 max-xl:px-2" variant={phone ? 'primary' : 'ghost'} aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone /><span className="max-xl:sr-only">{t('Phone')}</span></Button>
-              </div>
-            </div>
-          </div>
-          {/* The gap above the sheet is padding here, so Preview's own measuring and scaling are untouched */}
-          <div className={cn('flex min-h-0 flex-1 bg-tint', pageView && pageHeight && !phone && 'pt-4')}><Preview ref={preview} html={html} phone={phone} pageView={pageView} pageHeight={pageHeight} onMeasure={setPages} /></div>
-          {/* Status bar. On small screens a paged CV with no count yet has nothing to say, so the bar goes. */}
-          <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule bg-paper px-3 py-2 sm:px-4', pageHeight && pages === null && 'max-lg:hidden')}>
+          {/* On the narrowest phones the count and fit button stack: room is kept for both, so nothing jumps when the count arrives */}
+          <div className={cn('flex min-h-15 items-center gap-2 border-b border-rule bg-paper px-3 py-2 sm:px-4', pageHeight && !limit && 'max-[359px]:min-h-26')}>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
             {pageHeight && pages !== null ? (
-              <p className={cn('rounded-full px-3 py-1 text-sm font-semibold', pages > 2 ? 'bg-accent text-on-accent' : 'bg-tint text-ink')}>
+              <p title={t('Estimate. Save as PDF shows the exact pages.')} className={cn('rounded-lg px-3 py-1 text-sm font-semibold', pages > 2 ? 'bg-accent text-on-accent' : 'bg-tint text-ink')}>
                 {pages > 2 ? t('About {n} pages: too long. Aim for one or two.', { n: pages }) : pages === 1 ? t('About 1 page') : t('About {n} pages', { n: pages })}
               </p>
             ) : null}
@@ -370,8 +375,17 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
                 <Button size="sm" className="max-sm:px-2" onClick={() => set({ style: { ...resume.style, pages: 1 } })}>{t('Fit to 1 page')}</Button>
               </div>
             ) : null}
-            <p className={cn('min-w-0 text-sm text-muted', pageHeight && 'max-lg:hidden')}>{pageHeight ? t('Estimate. Save as PDF shows the exact pages.') : t('Bold is a web layout; it prints as one tall page.')}</p>
+            {pageHeight ? null : <p className="min-w-0 text-sm text-muted">{t('Bold is a web layout; it prints as one tall page.')}</p>}
+            </div>
+              <div className="flex shrink-0 gap-1" role="group" aria-label={t('Preview size')}>
+                {pageHeight ? <Button size="sm" title={t('Page view')} className="max-xl:min-w-11 max-xl:px-2" variant={pageView && !phone ? 'primary' : 'ghost'} aria-pressed={pageView && !phone} onClick={() => { setPageView(true); setPhone(false); }}><FileText /><span className="max-xl:sr-only">{t('Page view')}</span></Button> : null}
+                {/* A paged CV has nothing to show in a "desktop" view on a small screen */}
+                <Button size="sm" title={t('Desktop')} className={pageHeight ? 'max-lg:hidden max-xl:min-w-11 max-xl:px-2' : 'max-xl:min-w-11 max-xl:px-2'} variant={!phone && !(pageView && pageHeight) ? 'primary' : 'ghost'} aria-pressed={!phone && !(pageView && !!pageHeight)} onClick={() => { setPageView(false); setPhone(false); }}><Monitor /><span className="max-xl:sr-only">{t('Desktop')}</span></Button>
+                <Button size="sm" title={t('Phone')} className="max-xl:min-w-11 max-xl:px-2" variant={phone ? 'primary' : 'ghost'} aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone /><span className="max-xl:sr-only">{t('Phone')}</span></Button>
+              </div>
           </div>
+          {/* The gap above the sheet is padding here, so Preview's own measuring and scaling are untouched */}
+          <div className={cn('flex min-h-0 flex-1 bg-tint', pageView && pageHeight && !phone && 'pt-4')}><Preview ref={preview} html={html} phone={phone} pageView={pageView} pageHeight={pageHeight} onMeasure={setPages} onPick={onPick} /></div>
         </div>
       </div>
 
@@ -395,15 +409,4 @@ function sectionSummary(s: Section, t: ReturnType<typeof useT>): string {
   if (s.type === 'levels') return count(s.items.filter((i) => i.name.trim()).length, '{n} item', '{n} items');
   if (s.type === 'gallery') return count(s.items.filter((i) => i.image || i.caption.trim()).length, '{n} picture', '{n} pictures');
   return (s.body || s.lead).trim().slice(0, 60) || t('Empty');
-}
-
-/** What the "Add more details" block already holds, in one line, so a closed block still tells you it is filled. */
-function moreSummary(p: Profile, t: ReturnType<typeof useT>): string {
-  const parts = [
-    p.photo ? t('Photo') : '',
-    p.links.length ? (p.links.length === 1 ? t('{n} link', { n: 1 }) : t('{n} links', { n: p.links.length })) : '',
-    p.qrUrl ? t('QR code') : '',
-    p.headline.trim() || p.summary.trim() ? t('About you') : '',
-  ].filter(Boolean);
-  return parts.length ? parts.join(', ') : t('Photo, links, QR code, summary');
 }

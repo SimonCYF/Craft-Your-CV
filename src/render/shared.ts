@@ -28,6 +28,12 @@ export const has = (s: string): boolean => !!s && s.trim() !== '';
 export const paras = (s: string, cls = ''): string =>
   s.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p${cls ? ` class="${cls}"` : ''}>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
 
+/* ---------- Preview-only hooks, so the editor can point at parts of the page. Downloads never carry them. ---------- */
+/** Keeps each entry's place in the resume's own list, which filtering would lose. */
+export const indexed = <T extends object>(items: T[]) => items.map((x, n) => ({ ...x, n }));
+export const entryAttr = (o: RenderOptions, n: number) => (o.preview ? ` data-entry="${n}"` : '');
+export const detailsAttr = (o: RenderOptions) => (o.preview ? ' data-details' : '');
+
 /* ---------- Pieces shared by every template ---------- */
 export const SCALE_VALUE: Record<Scale, number> = { small: 0.9, normal: 1, large: 1.1, xlarge: 1.2 };
 
@@ -53,13 +59,13 @@ export function bullets(items: string[]): string {
 export const withLogo = (logo: string, inner: string): string =>
   has(logo) ? `<div class="with-logo"><img class="logo" src="${esc(logo)}" alt="" width="48" height="48"><div>${inner}</div></div>` : `<div>${inner}</div>`;
 
-export function levels(items: LevelItem[], L: Labels): string {
-  return `<ul class="levels">${items.filter((i) => has(i.name)).map((i) => `<li><span class="lv-name">${esc(i.name)}</span>${has(i.label) ? `<span class="lv-label">${esc(i.label)}</span>` : ''}${
+export function levels(items: LevelItem[], L: Labels, o: RenderOptions): string {
+  return `<ul class="levels">${indexed(items).filter((i) => has(i.name)).map((i) => `<li${entryAttr(o, i.n)}><span class="lv-name">${esc(i.name)}</span>${has(i.label) ? `<span class="lv-label">${esc(i.label)}</span>` : ''}${
     i.level > 0 ? `<span class="lv-dots" role="img" aria-label="${esc(fill(L.levelOf, { n: i.level }))}">${[1, 2, 3, 4, 5].map((n) => `<i${n <= i.level ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}</li>`).join('')}</ul>`;
 }
 
-export function gallery(items: GalleryItem[]): string {
-  return `<ul class="gallery">${items.filter((i) => has(i.image)).map((i) => `<li><figure><img src="${esc(i.image)}" alt="${esc(i.caption)}" loading="lazy">${has(i.caption) ? `<figcaption>${esc(i.caption)}</figcaption>` : ''}</figure></li>`).join('')}</ul>`;
+export function gallery(items: GalleryItem[], o: RenderOptions): string {
+  return `<ul class="gallery">${indexed(items).filter((i) => has(i.image)).map((i) => `<li${entryAttr(o, i.n)}><figure><img src="${esc(i.image)}" alt="${esc(i.caption)}" loading="lazy">${has(i.caption) ? `<figcaption>${esc(i.caption)}</figcaption>` : ''}</figure></li>`).join('')}</ul>`;
 }
 
 /** A QR code for the profile link, drawn as an inline picture so it works offline and prints sharply. Always dark on white so phones can read it. */

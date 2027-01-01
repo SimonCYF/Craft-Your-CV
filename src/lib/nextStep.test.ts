@@ -30,6 +30,14 @@ describe('nextStep', () => {
     const n = nextStep(r);
     expect(n).toMatchObject({ id: 'bullets', target: 'sections', params: { name: 'Barista, Cafe' } });
   });
+  it('does not ask for bullets on a degree', () => {
+    const r = full();
+    r.profile.summary = 'About me.';
+    const s = blankSection('timeline', 'Education');
+    if (s.type === 'timeline') s.items.push({ ...blankEntry(), title: 'BSc', org: 'University' });
+    r.sections = [s];
+    expect(nextStep(r)?.id).toBe('skills');
+  });
   it('asks for skills when no skills group has items', () => {
     const r = full();
     r.profile.summary = 'About me.';

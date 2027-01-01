@@ -1,7 +1,7 @@
 import { fill, labelsFor, type Labels } from './labels';
 import type { Resume, Section } from '@/model/types';
 import css from './bold.css?raw';
-import { arrow, bullets, esc, ext, gallery, has, levels, page, paras, qr, safeUrl, sectionHasContent, withLogo, type RenderOptions } from './shared';
+import { arrow, bullets, detailsAttr, entryAttr, esc, ext, gallery, has, indexed, levels, page, paras, qr, safeUrl, sectionHasContent, withLogo, type RenderOptions } from './shared';
 
 /* Bold: dark full-width name area, sticky section headings, timeline. The original design. */
 
@@ -11,19 +11,19 @@ function head(s: Section): string {
   return `<div class="section-head reveal"><h2 class="section-title" id="h-${s.id}">${esc(s.title)}</h2>${has(s.note) ? `<p class="section-note">${esc(s.note)}</p>` : ''}</div>`;
 }
 
-function sectionBody(s: Section, L: Labels, extraFact = ''): string {
+function sectionBody(s: Section, L: Labels, o: RenderOptions, extraFact = ''): string {
   if (s.type === 'text') {
-    const facts = s.facts.filter((f) => has(f.label) || has(f.value));
+    const facts = indexed(s.facts).filter((f) => has(f.label) || has(f.value));
     const dl = facts.length > 0 || extraFact !== '';
     return `<div class="about-grid${dl ? '' : ' is-single'}">
       <div class="reveal">${has(s.lead) ? `<p class="about-lead">${esc(s.lead)}</p>` : ''}${paras(s.body, 'about-body')}</div>
-      ${dl ? `<dl class="facts reveal">${facts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}${extraFact}</dl>` : ''}
+      ${dl ? `<dl class="facts reveal">${facts.map((f) => `<div${entryAttr(o, f.n)}><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}${extraFact}</dl>` : ''}
     </div>`;
   }
   if (s.type === 'timeline') {
-    return `<div class="roles">${s.items.filter((i) => has(i.title) || has(i.org)).map((i) => {
+    return `<div class="roles">${indexed(s.items).filter((i) => has(i.title) || has(i.org)).map((i) => {
       const pts = i.points.filter((p) => has(p.title) || has(p.desc) || p.bullets.some(has));
-      return `<article class="role reveal">
+      return `<article class="role reveal"${entryAttr(o, i.n)}>
         <header class="role-head">
           ${withLogo(i.logo, `<h3>${esc(i.title)}</h3>${has(i.org) ? `<p class="role-org">${esc(i.org)}</p>` : ''}`)}
           <p class="role-when">${esc(i.when)}${has(i.where) ? `<span class="role-where">${esc(i.where)}</span>` : ''}</p>
@@ -35,24 +35,24 @@ function sectionBody(s: Section, L: Labels, extraFact = ''): string {
     }).join('')}</div>`;
   }
   if (s.type === 'tags') {
-    const groups = s.groups.filter((g) => g.items.length);
+    const groups = indexed(s.groups).filter((g) => g.items.length);
     const tabs = groups.length > 1 && groups.every((g) => has(g.name));
     const tab = (key: string, label: string, on: boolean) =>
       `<button class="tab" role="tab" type="button" id="t-${s.id}-${key}" aria-selected="${on}" aria-controls="p-${s.id}" data-filter="${key}" tabindex="${on ? 0 : -1}">${esc(label)}</button>`;
     return `<div>
       ${tabs ? `<div class="tabs" role="tablist" aria-label="${esc(fill(L.groups, { title: s.title }))}">${tab('all', L.all, true)}${groups.map((g, i) => tab(String(i), g.name, false)).join('')}<span class="tab-ink" aria-hidden="true"></span></div>` : ''}
       <div class="skill-panel" id="p-${s.id}"${tabs ? ` role="tabpanel" aria-labelledby="t-${s.id}-all" tabindex="0"` : ''}>
-        ${groups.map((g, i) => `<div class="skill-group" data-cat="${i}"><h3>${esc(g.name)}</h3><ul class="chips">${g.items.map((t) => `<li class="chip">${esc(t)}</li>`).join('')}</ul></div>`).join('')}
+        ${groups.map((g, i) => `<div class="skill-group" data-cat="${i}"${entryAttr(o, g.n)}><h3>${esc(g.name)}</h3><ul class="chips">${g.items.map((t) => `<li class="chip">${esc(t)}</li>`).join('')}</ul></div>`).join('')}
       </div>
       <p class="skills-count" role="status" aria-live="polite"></p>
     </div>`;
   }
-  if (s.type === 'levels') return `<div class="reveal">${levels(s.items, L)}</div>`;
-  if (s.type === 'gallery') return `<div class="reveal">${gallery(s.items)}</div>`;
-  return `<ul class="certs reveal">${s.items.filter((i) => has(i.name)).map((i) => {
+  if (s.type === 'levels') return `<div class="reveal">${levels(s.items, L, o)}</div>`;
+  if (s.type === 'gallery') return `<div class="reveal">${gallery(s.items, o)}</div>`;
+  return `<ul class="certs reveal">${indexed(s.items).filter((i) => has(i.name)).map((i) => {
     const url = safeUrl(i.url);
     const inner = `<span class="cert-text"><span class="cert-name">${esc(i.name)}</span>${has(i.desc) ? `<span class="cert-desc">${esc(i.desc)}</span>` : ''}</span><span class="cert-meta">${esc(i.meta)}</span>${url ? arrow : '<span></span>'}`;
-    return `<li>${url ? `<a class="cert" ${ext(url)}>${inner}</a>` : `<div class="cert">${inner}</div>`}</li>`;
+    return `<li${entryAttr(o, i.n)}>${url ? `<a class="cert" ${ext(url)}>${inner}</a>` : `<div class="cert">${inner}</div>`}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -76,7 +76,7 @@ export function renderBold(r: Resume, o: RenderOptions = {}): string {
   <div class="progress" id="progress" aria-hidden="true"></div>
 </header>
 <main id="main">
-  <section class="hero on-deep${has(p.photo) ? '' : ' no-photo'}" id="top" aria-labelledby="hero-name">
+  <section class="hero on-deep${has(p.photo) ? '' : ' no-photo'}" id="top" aria-labelledby="hero-name"${detailsAttr(o)}>
     <div class="wrap">
       <div>
         <h1 id="hero-name" aria-label="${esc(p.fullName)}">
@@ -96,8 +96,8 @@ export function renderBold(r: Resume, o: RenderOptions = {}): string {
   </section>
   ${sections.map((s, i) => {
     /* The first text section also carries the email, with a copy button */
-    const inner = sectionBody(s, L, i === firstText && has(p.email)
-      ? `<div><dt>${esc(L.email)}</dt><dd class="copy-row"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a><button class="btn btn--quiet btn--small copy-btn" type="button" data-action="copy-email" data-email="${esc(p.email)}">${esc(L.copyEmail)}</button></dd></div>`
+    const inner = sectionBody(s, L, o, i === firstText && has(p.email)
+      ? `<div${detailsAttr(o)}><dt>${esc(L.email)}</dt><dd class="copy-row"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a><button class="btn btn--quiet btn--small copy-btn" type="button" data-action="copy-email" data-email="${esc(p.email)}">${esc(L.copyEmail)}</button></dd></div>`
       : '');
     return `<section class="section ${BG[s.type]}" id="s-${s.id}" aria-labelledby="h-${s.id}"><div class="wrap split">${head(s)}${inner}</div></section>`;
   }).join('\n')}

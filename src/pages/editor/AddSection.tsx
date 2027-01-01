@@ -14,7 +14,7 @@ export function AddSection({ onAdd }: { onAdd: (type: SectionType, title: string
   const [layout, setLayout] = useState<SectionType>('timeline');
   return (
     <Dialog>
-      <DialogTrigger asChild><Button variant="primary" className="w-full"><Plus />{t('Add section')}</Button></DialogTrigger>
+      <DialogTrigger asChild><Button><Plus />{t('Add section')}</Button></DialogTrigger>
       <DialogContent title={t('Add a section')} description={t('Pick a ready-made one, or make your own at the bottom. Everything can be renamed afterwards.')}>
         <ul className="grid gap-2 sm:grid-cols-2">
           {SECTION_CHOICES.map((choice) => (
