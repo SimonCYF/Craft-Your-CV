@@ -6,9 +6,12 @@ import { useT } from '@/i18n';
 /** One way to get the resume out. Add an entry to the list you pass in to offer another format. */
 export interface DownloadFormat { id: string; label: string; icon: ReactNode; onSelect: () => void }
 
-/** A "Download" button that opens a small menu of formats. Arrow keys move, Enter picks, Escape or a click outside closes. */
-export function DownloadMenu({ formats }: { formats: DownloadFormat[] }) {
+/** A button (by default "Download") that opens a small menu. Arrow keys move, Enter picks, Escape or a click outside closes. */
+export function DownloadMenu({ formats, label, icon, variant = 'accent', iconOnly }: {
+  formats: DownloadFormat[]; label?: string; icon?: ReactNode; variant?: 'accent' | 'ghost'; iconOnly?: boolean;
+}) {
   const t = useT();
+  const name = label ?? t('Download');
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -17,6 +20,8 @@ export function DownloadMenu({ formats }: { formats: DownloadFormat[] }) {
   useEffect(() => {
     if (!open) return;
     items()[0]?.focus();
+    /* A menu opened low on the page scrolls into view, clear of the phone tab bar */
+    root.current?.querySelector('[role="menu"]')?.scrollIntoView?.({ block: 'nearest' });
     const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);
@@ -36,13 +41,14 @@ export function DownloadMenu({ formats }: { formats: DownloadFormat[] }) {
 
   return (
     <div ref={root} className="relative" onKeyDown={onKeyDown}>
-      <Button size="sm" variant="accent" className="max-sm:size-11 max-sm:px-0" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      <Button size={iconOnly ? 'icon' : 'sm'} variant={variant} className={iconOnly ? undefined : 'max-sm:size-11 max-sm:px-0'}
+        aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} title={iconOnly ? name : undefined}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true); } }}>
-        <Download /><span className="max-sm:sr-only">{t('Download')}</span><ChevronDown className="max-sm:hidden" />
+        {icon ?? <Download />}<span className={iconOnly ? 'sr-only' : 'max-sm:sr-only'}>{name}</span>{iconOnly ? null : <ChevronDown className="max-sm:hidden" />}
       </Button>
       {open ? (
-        <div id={menuId} role="menu" aria-label={t('Download')} className="absolute right-0 top-full z-40 mt-2 grid w-max min-w-52 max-w-[calc(100vw-1rem)] rounded-lg border border-rule bg-paper p-1 text-ink shadow-pop">
+        <div id={menuId} role="menu" aria-label={name} className="absolute right-0 top-full z-40 mt-2 grid w-max min-w-52 max-w-[calc(100vw-1rem)] rounded-lg border border-rule bg-paper p-1 text-ink shadow-pop">
           {formats.map((f) => (
             <button key={f.id} type="button" role="menuitem" tabIndex={-1}
               onClick={() => { close(true); f.onSelect(); }}

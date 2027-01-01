@@ -3,7 +3,7 @@ import { Check, ChevronDown, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Translate } from '@/i18n';
-import { bandClass, bandLabel, jumpFor, ScoreRing, type JumpTo } from './shared';
+import { bandClass, bandLabel, jumpFor, type JumpTo } from './shared';
 import type { CategoryScore, Priority } from '@/review/types';
 
 export function ScoreTab({
@@ -22,80 +22,80 @@ export function ScoreTab({
   onJump: (to: JumpTo) => void;
 }) {
   const [all, setAll] = useState(false);
-  const bar = (score: number, className: string) => (
+  const low = Math.min(...categories.map((c) => c.score));
+  const bar = (score: number, className: string, fill = 'bg-ink') => (
     <div
       className={cn('overflow-hidden rounded-full bg-rule', className)}
       role="img"
       aria-label={`${score} / 100, ${t(bandLabel(score))}`}
     >
-      <div className="h-full rounded-full bg-ink" style={{ width: `${score}%` }} />
+      <div className={cn('h-full rounded-full', fill)} style={{ width: `${score}%` }} />
     </div>
   );
   return (
     <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start">
-      <div className="card p-4 sm:p-5 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto">
-        <div className="flex items-center gap-4 sm:gap-5 xl:flex-col xl:gap-3 xl:text-center">
-        <ScoreRing value={overall} className="xl:size-32">{overall}</ScoreRing>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
-            {t('Overall score')}: {overall}/100{' '}
-            <span className="inline-block rounded-full border border-field px-2.5 align-middle text-sm font-semibold">
-              {t(bandLabel(overall))}
-            </span>
-          </h2>
-          <p className="mt-1 text-muted">
-            {overall >= 80
-              ? t('Strong. A few polish items remain.')
-              : overall >= 60
-                ? t('Decent, but clear gaps will cost you interviews.')
-                : overall >= 40
-                  ? t('Weak. Work through the fixes below, starting with the lowest scores.')
-                  : t('This resume needs a rewrite before you apply.')}
+      <div className="on-ink rounded-xl bg-ink p-5 text-paper sm:p-6 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto">
+        <h2 className="sr-only">
+          {t('Overall score')}: {overall}/100
+        </h2>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <p aria-hidden className="tabular leading-none">
+            <span className="text-8xl font-extrabold tracking-tight">{overall}</span>
+            <span className="text-lg font-semibold text-on-ink-muted">/100</span>
           </p>
-          {!hasAd && (
-            <p className="mt-1 text-sm text-muted">
-              {t('Add a job advert to include skills relevance for a specific role.')}
-            </p>
-          )}
+          <p className="text-2xl font-bold text-accent">{t(bandLabel(overall))}</p>
         </div>
-        </div>
-        <ul className="mt-4 grid gap-x-6 gap-y-2.5 border-t max-sm:hidden border-rule pt-4 md:grid-cols-2 xl:grid-cols-1">
+        <p className="mt-3 text-lg">
+          {overall >= 80
+            ? t('Strong. A few polish items remain.')
+            : overall >= 60
+              ? t('Decent, but clear gaps will cost you interviews.')
+              : overall >= 40
+                ? t('Weak. Work through the fixes below, starting with the lowest scores.')
+                : t('This resume needs a rewrite before you apply.')}
+        </p>
+        {!hasAd && (
+          <p className="mt-1 text-sm text-on-ink-muted">
+            {t('Add a job advert to include skills relevance for a specific role.')}
+          </p>
+        )}
+        <ul className="mt-5 grid gap-x-6 gap-y-2.5 border-t max-sm:hidden border-paper/20 pt-4 md:grid-cols-2 xl:grid-cols-1">
           {categories.map((c) => (
             <li key={c.id} className="min-w-0">
               <p className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="min-w-0 font-semibold wrap-anywhere">{t(c.label)}</span>
-                <span className="tabular shrink-0 font-bold">{c.score}</span>
+                <span className={cn('tabular shrink-0 font-bold', c.score === low && 'text-accent')}>{c.score}</span>
               </p>
-              {bar(c.score, 'mt-1 h-1.5')}
+              {bar(c.score, 'mt-1 h-1.5 bg-paper/20', c.score === low ? 'bg-accent' : 'bg-paper')}
             </li>
           ))}
         </ul>
       </div>
       <div className="grid min-w-0 content-start gap-4">
       {priorities.length > 0 && (
-        <section className="card border-l-4 border-l-accent p-4 sm:p-5" aria-labelledby="prio-h">
-          <h3 id="prio-h" className="text-lg font-semibold">
+        <section className="min-w-0 pt-2" aria-labelledby="prio-h">
+          <h3 id="prio-h" className="text-2xl font-bold tracking-tight">
             {t('Fix these first')}
           </h3>
-          <p className="mt-1 text-[15px]">
+          <p className="mt-1 text-[15px] text-muted">
             {t('The three changes that would lift your overall score the most.')}
           </p>
-          <ol className="mt-3 grid gap-3">
+          <ol className="mt-2 divide-y divide-rule">
             {priorities.slice(0, 3).map((p, i) => (
-              <li key={i} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2 text-[15px] sm:grid-cols-[auto_1fr_auto]">
+              <li key={i} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-3 py-5 sm:grid-cols-[auto_1fr_auto] sm:gap-x-4">
                 <span className="grid size-7 place-items-center rounded-full bg-ink font-bold text-paper">
                   {i + 1}
                 </span>
                 <div className="min-w-0">
-                  <p className="font-bold">{t(p.text)}</p>
-                  <p className="text-sm">
+                  <p className="text-[17px] font-semibold leading-snug">{t(p.text)}</p>
+                  <p className="mt-1 text-[15px] text-muted">
                     {t(p.category)} ·{' '}
-                    <span className="font-bold">
+                    <span className="text-base font-extrabold text-ink">
                       +{p.gain} {t('points')}
                     </span>
                   </p>
                 </div>
-                <Button size="sm" className="col-start-2 justify-self-start sm:col-start-3" onClick={() => onJump(jumpFor(categories, p.category))}>
+                <Button size="sm" variant={i === 0 ? 'primary' : 'outline'} className="col-start-2 justify-self-start sm:col-start-3" onClick={() => onJump(jumpFor(categories, p.category))}>
                   {t('Go fix it')}
                 </Button>
               </li>

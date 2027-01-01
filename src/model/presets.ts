@@ -90,3 +90,37 @@ export const LAYOUT_CHOICES: { type: SectionType; name: string; hint: string }[]
   { type: 'levels', name: 'Levels', hint: 'Names with a level out of five' },
   { type: 'gallery', name: 'Pictures', hint: 'Images with captions' },
 ];
+
+/** A finished-looking CV for the Home demo. The person is made up. Kept short so the whole recruiter scan sits high on the page. */
+export function demoResume(): Resume {
+  return normalize({
+    version: 2,
+    profile: {
+      fullName: 'Alex Tan',
+      title: 'Software Engineer',
+      headline: '',
+      summary: 'Software engineer with 5 years building payment and booking systems used by 40,000 people.',
+      location: 'Kuala Lumpur',
+      email: 'you@example.com',
+      phone: '+60 12-000 0000',
+      photo: '',
+      links: [],
+      footerNote: '',
+    },
+    style: { template: 'classic', colors: { ...DEFAULT_COLORS }, lang: 'en' },
+    sections: [
+      { id: newId(), type: 'timeline', title: 'Experience', note: '', items: [
+        { title: 'Software Engineer', org: 'Example Sdn Bhd', when: '2023 – Present', where: '', body: '', points: [], bullets: [
+          'Cut checkout time by 35% for 40,000 monthly users', 'Led 3 engineers to ship a booking portal in 4 months' ] },
+        { title: 'Junior Developer', org: 'Sample Consulting', when: '2021 – 2023', where: '', body: '', points: [], bullets: [
+          'Automated monthly reports, saving 20 hours each month' ] },
+      ] },
+      { id: newId(), type: 'timeline', title: 'Education', note: '', items: [
+        { title: 'BSc Computer Science', org: 'Example University', when: '2017 – 2021', where: '', body: '', points: [] },
+      ] },
+      { id: newId(), type: 'tags', title: 'Skills', note: '', groups: [
+        { name: 'Core', items: ['Java', 'Spring Boot', 'React', 'TypeScript', 'PostgreSQL', 'Docker', 'AWS', 'Git'] },
+      ] },
+    ],
+  });
+}

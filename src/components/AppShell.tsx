@@ -17,10 +17,10 @@ import { cn } from '@/lib/utils';
 export type View = 'overview' | 'templates' | 'mine';
 
 const NAV = [
-  { id: 'overview', icon: LayoutDashboard, label: 'Home', tab: 'Home', hint: 'Start here' },
-  { id: 'templates', icon: LayoutTemplate, label: 'Craft a resume', tab: 'Craft', hint: 'Upload, paste or start fresh' },
-  { id: 'mine', icon: FolderOpen, label: 'My resumes', tab: 'My resumes', hint: 'Nothing saved yet' },
-  { id: 'review', icon: ClipboardCheck, label: 'Review a resume', tab: 'Review', hint: 'Score, fix, match a job' },
+  { id: 'overview', icon: LayoutDashboard, label: 'Home', tab: 'Home' },
+  { id: 'templates', icon: LayoutTemplate, label: 'Craft a resume', tab: 'Craft' },
+  { id: 'mine', icon: FolderOpen, label: 'My resumes', tab: 'My resumes' },
+  { id: 'review', icon: ClipboardCheck, label: 'Review a resume', tab: 'Review' },
 ] as const;
 
 interface Props {
@@ -119,16 +119,13 @@ export function AppShell({ current, savedCount, onNavigate, bottomNav = true, ch
                 className={`flex min-h-12 shrink-0 items-center gap-3 rounded-md px-3 text-left transition-colors duration-150 ${sb.rail ? 'justify-center px-0' : ''} ${on ? 'bg-accent text-on-accent' : 'hover:bg-ink-hover'}`}
               >
                 <n.icon className="size-5 shrink-0" aria-hidden />
-                <span className={`min-w-0 ${sb.rail ? 'hidden' : ''}`}>
-                  <span className="block font-bold">{label}</span>
-                  <span
-                    className={`truncate text-sm block ${on ? 'text-on-accent' : 'text-on-ink-muted'}`}
-                  >
-                    {n.id === 'mine' && savedCount
-                      ? t('{n} saved', { n: savedCount })
-                      : t(n.hint)}
+                <span className={`min-w-0 flex-1 break-words font-bold ${sb.rail ? 'hidden' : ''}`}>{label}</span>
+                {n.id === 'mine' && savedCount > 0 && (
+                  <span className={`text-sm tabular-nums ${sb.rail ? 'hidden' : ''}`}>
+                    <span aria-hidden>{savedCount}</span>
+                    <span className="sr-only">{t('{n} saved', { n: savedCount })}</span>
                   </span>
-                </span>
+                )}
               </button>
             );
           })}
@@ -138,7 +135,7 @@ export function AppShell({ current, savedCount, onNavigate, bottomNav = true, ch
           <ThemeToggle className="mt-2 w-full" />
         </div>
         <div className={`px-5 pb-5 text-sm text-on-ink-muted ${sb.rail ? 'hidden' : ''}`}>
-          <p>{t('No sign-up. No tracking. Your CVs are saved on your device. Text is sent only when you use AI.')}</p>
+          <p>{t('No sign-up. No tracking.')}</p>
           <p className="mt-2">
             {t('Need help?')}{' '}
             <a className="underline" href={`mailto:${COPY.contactEmail}`}>

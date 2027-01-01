@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Translate } from '@/i18n';
-import { bandLabel, Chip, Block, ScoreRing } from './shared';
+import { bandLabel, Chip, Block } from './shared';
 import type { MatchReport } from '@/review/types';
 
 export function MatchTab({
@@ -17,7 +17,7 @@ export function MatchTab({
 }) {
   if (!match) {
     return (
-      <div className="card border-dashed border-field p-6 sm:p-8">
+      <div className="py-2">
         <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{t('Compare with a job advert')}</h2>
         <p className="mt-2 max-w-[58ch] text-muted">
           {hasAd
@@ -38,28 +38,26 @@ export function MatchTab({
   };
   return (
     <div className="grid gap-4">
-      <div className="card p-4 sm:p-5">
-        <div className="flex items-center gap-4 sm:gap-5">
-          <ScoreRing value={match.percent}>{match.percent}%</ScoreRing>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-bold tracking-tight wrap-anywhere sm:text-2xl">
-              {match.title
-                ? t('Match for “{title}”', { title: match.title })
-                : t('Match with this job')}
-            </h2>
-            <span className="mt-1 inline-block rounded-full border border-field px-2.5 text-sm font-semibold">
-              {t(bandLabel(match.percent))}
-            </span>
-            <p className="mt-1 text-muted">
-              {t(
-                '{a}% of the required skills and keywords are on your resume. {n} terms already match.',
-                { a: match.requiredPercent, n: match.matched.length },
-              )}
-            </p>
+      <div>
+        <div className="on-ink rounded-xl bg-ink p-5 text-paper sm:p-6">
+          <h2 className="text-xl font-bold tracking-tight wrap-anywhere sm:text-2xl">
+            {match.title
+              ? t('Match for “{title}”', { title: match.title })
+              : t('Match with this job')}
+          </h2>
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <p className="tabular text-7xl font-extrabold leading-none tracking-tight">{match.percent}%</p>
+            <p className="text-2xl font-bold text-accent">{t(bandLabel(match.percent))}</p>
           </div>
+          <p className="mt-3 text-on-ink-muted">
+            {t(
+              '{a}% of the required skills and keywords are on your resume. {n} terms already match.',
+              { a: match.requiredPercent, n: match.matched.length },
+            )}
+          </p>
         </div>
         {match.matched.length > 0 && (
-          <details className="mt-3">
+          <details className="mt-2">
             <summary className="cursor-pointer py-3 text-[15px] font-bold">
               {t('Already matching')} ({match.matched.length})
             </summary>
@@ -85,9 +83,9 @@ export function MatchTab({
           </Block>
           {match.evidence.length > 0 && (
             <Block title={t('Evidence for this role')} hint={t('Start with these skills and keywords from the advert.')}>
-              <ul className="grid gap-3">
+              <ul className="grid divide-y divide-rule">
                 {match.evidence.map((item) => (
-                  <li key={item.term} className="border-l-2 border-rule pl-3">
+                  <li key={item.term} className="py-2 first:pt-0">
                     <p className="font-bold">{item.term} <span className="text-sm font-normal text-muted">· {t(item.required ? 'Required' : 'Preferred')}</span></p>
                     <p className="text-sm text-muted">{t(statusText[item.status])}</p>
                     {item.text && <blockquote className="mt-1 rounded-md bg-tint px-3 py-2 text-[15px]">{item.text}</blockquote>}
@@ -127,12 +125,12 @@ export function MatchTab({
               </p>
             )}
           </Block>
+          {match.unmentioned.length > 0 && (
           <Block
             title={t('You have this, but did not say so')}
             hint={t('Qualifications and skills the resume implies without naming them.')}
           >
-            {match.unmentioned.length ? (
-              <ul className="grid gap-3">
+                          <ul className="grid gap-3">
                 {match.unmentioned.map((u) => (
                   <li key={u.term} className="text-[15px]">
                     <p className="font-bold">{u.term}</p>
@@ -143,16 +141,14 @@ export function MatchTab({
                   </li>
                 ))}
               </ul>
-            ) : (
-              none
-            )}
           </Block>
+          )}
+          {match.gaps.length > 0 && (
           <Block
             title={`${t('Potential gaps')} (${match.gaps.length})`}
             hint={t('Where a recruiter may see a mismatch with the role.')}
           >
-            {match.gaps.length ? (
-              <ul className="grid gap-3">
+                          <ul className="grid gap-3">
                 {match.gaps.map((g, i) => (
                   <li key={i} className="flex gap-2 text-[15px]">
                     <TriangleAlert
@@ -169,10 +165,8 @@ export function MatchTab({
                   </li>
                 ))}
               </ul>
-            ) : (
-              none
-            )}
           </Block>
+          )}
         </div>
         <div className="grid min-w-0 content-start gap-4">
           <Block
@@ -192,22 +186,20 @@ export function MatchTab({
               none
             )}
           </Block>
+          {match.missingKeywords.length > 0 && (
           <Block
             title={`${t('Missing industry keywords')} (${match.missingKeywords.length})`}
             hint={t('Words the advert repeats. ATS software and recruiters scan for them.')}
           >
-            {match.missingKeywords.length ? (
-              <ul className="flex flex-wrap gap-2">
+                          <ul className="flex flex-wrap gap-2">
                 {match.missingKeywords.map((m) => (
                   <Chip key={m.term} strong={m.required}>
                     {m.term}
                   </Chip>
                 ))}
               </ul>
-            ) : (
-              none
-            )}
           </Block>
+          )}
           <details className="card px-4 py-2 sm:px-5">
             <summary className="cursor-pointer py-2 text-lg font-semibold">
               {t('How this match score is calculated')}

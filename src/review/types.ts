@@ -33,7 +33,7 @@ export interface Priority { text: string; category: string; gain: number }
 export interface ScoreReport { overall: number; categories: CategoryScore[]; priorities: Priority[] }
 
 /** One stop of the recruiter's eye during a quick scan. */
-export interface ScanStop { order: number; seconds: number; area: string; saw: string; note: string; level: 'strong' | 'ok' | 'weak' | 'missed' }
+export interface ScanStop { order: number; seconds: number; area: string; saw: string; note: string; level: 'strong' | 'ok' | 'weak' | 'missed'; /** exact CV strings this stop takes in */ find: string[] }
 export interface ScanReport {
   totalSeconds: number;
   seenPercent: number;       // share of the resume's words a recruiter would actually take in

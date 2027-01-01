@@ -67,19 +67,6 @@ const JUMP: Record<CategoryScore['id'], JumpTo> = {
 export const jumpFor = (categories: CategoryScore[], label: string): JumpTo =>
   JUMP[categories.find((c) => c.label === label)?.id ?? 'impact'];
 
-/** Round gauge for a 0–100 value. The number inside is the accessible text; the ring is decoration. */
-export const ScoreRing = ({ value, children, className }: { value: number; children: React.ReactNode; className?: string }) => (
-  <div className={cn('relative grid size-20 shrink-0 place-items-center sm:size-24', className)}>
-    <svg aria-hidden viewBox="0 0 36 36" fill="none" strokeWidth="3" className="absolute inset-0 size-full -rotate-90">
-      <circle cx="18" cy="18" r="16" className="stroke-rule" />
-      {value > 0 && (
-        <circle cx="18" cy="18" r="16" className="stroke-ink" pathLength="100" strokeDasharray={`${value} 100`} strokeLinecap="round" />
-      )}
-    </svg>
-    <p className="text-2xl font-extrabold sm:text-3xl">{children}</p>
-  </div>
-);
-
 /** Back / Next at the end of a step: a bar stuck to the bottom of the screen below lg, inline from lg.
     Its parent must not be a grid, or sticky has no room to move. */
 export function StepNav({

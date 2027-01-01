@@ -56,8 +56,22 @@ export function UploadStep({
   onContinue,
 }: Props) {
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <section className="card p-4 sm:p-5" aria-labelledby="src-h">
+    // The whole step catches a dropped file, so a near miss does not make the browser open it and lose the page.
+    <div
+      className="flex flex-1 flex-col gap-4"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        if (busy) return;
+        // Reading starts at once and may use AI, so first show the tab that says so
+        if (source === 'upload') onPick(e.dataTransfer.files[0]);
+        else onSource('upload');
+      }}
+    >
+      <section aria-labelledby="src-h">
         <h2 id="src-h" className="text-lg font-semibold">
           {t('Choose the resume to review')}
         </h2>
@@ -77,13 +91,13 @@ export function UploadStep({
           {source === 'saved' &&
             (list.length ? (
               <fieldset className="min-w-0">
-                <legend className="text-sm font-bold">{t('Choose one of your resumes')}</legend>
+                <legend className="sr-only">{t('Choose one of your resumes')}</legend>
                 <div className="mt-1 grid max-h-96 gap-2 overflow-y-auto p-1 sm:grid-cols-2 xl:grid-cols-3">
                   {list.map((r) => (
                     <label
                       key={r.id}
                       className={cn(
-                        'flex min-w-0 cursor-pointer items-center gap-3 rounded-md border p-2',
+                        'flex min-w-0 cursor-pointer items-center gap-3 rounded-md border bg-paper p-2',
                         r.id === savedId ? 'border-ink ring-1 ring-ink' : 'border-rule hover:border-field',
                       )}
                     >
@@ -121,12 +135,7 @@ export function UploadStep({
           )}
           {source === 'upload' && (
             <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (!busy) onPick(e.dataTransfer.files[0]);
-              }}
-              className="flex min-h-56 flex-col items-center justify-center rounded-md border-2 border-dashed border-field p-3 text-center sm:min-h-72 sm:p-6"
+              className="flex min-h-56 flex-col items-center justify-center rounded-md border-2 border-dashed border-field bg-paper p-3 text-center sm:min-h-72 sm:p-6"
             >
               <FileUp aria-hidden className="mb-3 size-10 text-muted" />
               <Button
@@ -159,7 +168,7 @@ export function UploadStep({
               {error && !busy && (
                 <div
                   role="alert"
-                  className="card mt-3 flex flex-wrap items-center gap-3 border-l-4 border-l-accent p-3 text-left text-[15px]"
+                  className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-sand p-3 text-left text-[15px]"
                 >
                   <TriangleAlert className="size-5 shrink-0" aria-hidden />
                   <p className="min-w-40 flex-1 font-semibold">{error}</p>

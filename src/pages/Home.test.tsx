@@ -104,6 +104,16 @@ describe('Home', () => {
     expect(frames[0].getAttribute('srcdoc')).toContain('<html');
   });
 
+  it('reaches Duplicate and Download from More', async () => {
+    const { user, onCreate } = setup(list);
+    await user.click(screen.getByRole('button', { name: /My resumes/ }));
+    await user.click(screen.getAllByRole('button', { name: 'More' })[0]);
+    expect(screen.getByRole('menuitem', { name: 'Download' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    expect(onCreate).toHaveBeenCalledWith(expect.anything(), 'Backend CV (copy)', false, expect.anything());
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   describe('deleting', () => {
     afterEach(() => vi.useRealTimers());
 
@@ -111,7 +121,8 @@ describe('Home', () => {
       const { user, onRemove, unmount } = setup(list);
       await user.click(screen.getByRole('button', { name: /My resumes/ }));
       await screen.findByText('Backend CV');
-      await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+      await user.click(screen.getAllByRole('button', { name: 'More' })[0]);
+      await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
       return { user, onRemove, unmount };
     }
 
@@ -127,7 +138,8 @@ describe('Home', () => {
       vi.useFakeTimers();
       const { onRemove } = setup(list);
       fireEvent.click(screen.getByRole('button', { name: /My resumes/ }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: 'More' })[0]);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
       expect(onRemove).not.toHaveBeenCalled();
       act(() => {
         vi.advanceTimersByTime(8000);

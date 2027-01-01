@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Start from './Start';
@@ -30,6 +30,9 @@ function setup() {
   return { onCreate, user: userEvent.setup() };
 }
 
+const openPaste = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Paste text' }));
+
 beforeEach(() => {
   aiParse.mockReset();
   aiParse.mockResolvedValue(null);
@@ -37,14 +40,15 @@ beforeEach(() => {
 });
 
 describe('Start', () => {
-  it('shows the three ways to begin and the example link', () => {
-    setup();
+  it('shows the three ways to begin and the example link', async () => {
+    const { user } = setup();
     expect(screen.getByRole('heading', { name: 'Upload my old CV' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Paste my details' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Start from scratch' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'See an example' })).toBeInTheDocument();
     expect(screen.getAllByText(/sent to our server, then to Anthropic/)).toHaveLength(1);
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    await openPaste(user);
     for (const name of ['Choose a file', 'Fill in my CV'])
       expect(screen.getByRole('button', { name })).toHaveAccessibleDescription(/Anthropic/);
   });
@@ -64,6 +68,7 @@ describe('Start', () => {
       sections: [{ kind: 'text', title: 'About', body: 'Hello' }],
     });
     const { user, onCreate } = setup();
+    await openPaste(user);
     await user.type(screen.getByLabelText(/Paste your LinkedIn/), CV);
     await user.click(screen.getByRole('button', { name: 'Fill in my CV' }));
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
@@ -85,6 +90,7 @@ describe('Start', () => {
     expect(
       screen.getByText('Your CV is read on this device. Nothing is uploaded.'),
     ).toBeInTheDocument();
+    await openPaste(user);
     await user.type(screen.getByLabelText(/Paste your LinkedIn/), CV);
     await user.click(screen.getByRole('button', { name: 'Fill in my CV' }));
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
@@ -96,6 +102,7 @@ describe('Start', () => {
 
   it('asks the AI by default', async () => {
     const { user, onCreate } = setup();
+    await openPaste(user);
     await user.type(screen.getByLabelText(/Paste your LinkedIn/), CV);
     await user.click(screen.getByRole('button', { name: 'Fill in my CV' }));
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
@@ -115,6 +122,17 @@ describe('Start', () => {
       within(screen.getByRole('alert')).getByRole('button', { name: 'Start from scratch' }),
     );
     expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a file dropped anywhere on the screen', async () => {
+    const { onCreate } = setup();
+    const file = new File([JSON.stringify(exampleResume('bold'))], 'cv.json');
+    const section = screen.getByRole('region', { name: 'Start your resume' });
+    const notCancelled = fireEvent.drop(section, {
+      dataTransfer: { files: [file], types: ['Files'] },
+    });
+    expect(notCancelled).toBe(false); // the browser must not open the file
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
   });
 
   it('opens a file downloaded from this app exactly, without the text reader', async () => {

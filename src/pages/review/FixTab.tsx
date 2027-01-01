@@ -51,7 +51,7 @@ export function FixTab({
 }) {
   if (!items.length) {
     return (
-      <div className="card border-dashed border-field p-6 sm:p-8">
+      <div className="py-2">
         <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{t('No weak lines found')}</h2>
         <p className="mt-2 max-w-[58ch] text-muted">
           {t(
@@ -63,7 +63,7 @@ export function FixTab({
   }
   return (
     <div className="grid gap-4" aria-busy={aiBusy}>
-      <div className="card p-4 sm:p-5">
+      <div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 basis-80">
             <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
@@ -132,7 +132,7 @@ export function FixTab({
                 <p className="text-sm font-semibold text-muted">
                   {t('Original')}
                 </p>
-                <p className="mt-1 flex-1 rounded-md border border-transparent bg-tint px-3 py-2 text-[15px] leading-relaxed wrap-anywhere">
+                <p className="mt-1 flex-1 py-2 text-[15px] leading-relaxed wrap-anywhere">
                   <Marked s={s} />
                 </p>
               </div>

@@ -51,9 +51,9 @@ export function LetterTab({
   };
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr] xl:items-start">
-      <div className="card p-4 sm:p-5 xl:col-start-2 xl:row-start-1">
-        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{t('Cover letter')}</h2>
-        <p className="mt-1 text-muted">
+      <div className="xl:col-start-2 xl:row-start-1">
+        <h2 className="sr-only">{t('Cover letter')}</h2>
+        <p className="text-muted">
           {hasAd
             ? t(
                 'A first draft built from your resume and the advert. It only claims what your resume shows. Edit it freely.',
@@ -89,7 +89,7 @@ export function LetterTab({
           </div>
         </div>
       </div>
-      <div className="card min-w-0 p-4 sm:p-5 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+      <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
         <label htmlFor="cl-text" className="sr-only">
           {t('Cover letter text')}
         </label>
@@ -129,7 +129,7 @@ export function LetterTab({
           </p>
         )}
       </div>
-      <div className="card p-4 sm:p-5 xl:col-start-2 xl:row-start-2">
+      <div className="border-t border-rule pt-4 xl:col-start-2 xl:row-start-2">
         <h3 className="text-lg font-semibold">{t('Check before you send')}</h3>
         <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-[15px]">
           {letter.notes.map((n, i) => (

@@ -255,7 +255,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
             </>
           ) : <>
           {hint ? (
-            <div className="card flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 border-l-accent p-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-sand p-3">
               <p className="min-w-40 flex-1 text-[15px]"><span className="font-bold">{t('Next step')}: </span>{t(hint.message, hint.params)}</p>
               <Button size="sm" onClick={() => goTo(hint.target)}>{t(hint.action)}</Button>
             </div>

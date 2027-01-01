@@ -256,7 +256,7 @@ export default function Review({ list, initialId, onNavigate, onCreate, onUpdate
       </div>
 
       {applied.length > 0 && subject && score && step > 1 && (
-        <div className="card mt-4 flex flex-col gap-3 border-l-4 border-l-accent p-3 text-[15px] font-semibold sm:flex-row sm:items-center">
+        <div className="mt-4 flex flex-col gap-3 rounded-lg bg-sand p-3 text-[15px] font-semibold sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1">
             {t('{n} correction(s) applied', { n: applied.length })}
             {before !== null && (
@@ -382,7 +382,7 @@ export default function Review({ list, initialId, onNavigate, onCreate, onUpdate
                       onReject={reject}
                     />
                   )}
-                  {tab === 'scan' && scan && <ScanTab t={t} scan={scan} />}
+                  {tab === 'scan' && scan && <ScanTab t={t} scan={scan} resume={work} />}
                   {tab === 'proof' && <ProofTab t={t} issues={issues} counts={counts} />}
                 </div>
                 <div className="h-6" />

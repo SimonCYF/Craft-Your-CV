@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { exampleResume } from '@/model/presets';
@@ -98,5 +98,19 @@ describe('Review', () => {
     expect(await screen.findByTestId('read-note')).toHaveTextContent(
       'AI was on but could not read this file. Read with the built-in reader instead.',
     );
+  });
+
+  it('opens Upload first when a file is dropped on another source, then reads the next drop', async () => {
+    await setup({ id: null });
+    const heading = screen.getByRole('heading', { name: 'Choose the resume to review' });
+    const file = new File(['Jane Doe\njane@example.com\n\nSkills\nTypeScript, React, SQL'], 'jane.txt', { type: 'text/plain' });
+    const dataTransfer = { types: ['Files'], files: [file] };
+    // false = preventDefault was called, so the browser does not open the file
+    expect(fireEvent.dragOver(heading, { dataTransfer })).toBe(false);
+    expect(fireEvent.drop(heading, { dataTransfer })).toBe(false);
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Upload');
+    expect(screen.queryByText('Loaded: jane')).not.toBeInTheDocument();
+    fireEvent.drop(heading, { dataTransfer });
+    expect(await screen.findByText('Loaded: jane')).toBeInTheDocument();
   });
 });

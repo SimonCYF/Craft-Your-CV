@@ -1,13 +1,6 @@
-import { useRef, useState } from 'react';
-import {
-  ClipboardPaste,
-  FileUp,
-  PenLine,
-  RotateCcw,
-  ShieldCheck,
-  TriangleAlert,
-  Upload,
-} from 'lucide-react';
+import { useRef, useState, type DragEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { RotateCcw, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
 import type { Resume, StoredResume } from '@/model/types';
 import { blankResume, exampleResume } from '@/model/presets';
 import { normalize } from '@/model/normalize';
@@ -48,6 +41,7 @@ export default function Start({ onCreate }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
   const [pasted, setPasted] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(false);
   const retry = useRef<(() => void) | null>(null);
 
   const useAi = aiAvailable && !deviceOnly;
@@ -101,13 +95,41 @@ export default function Start({ onCreate }: Props) {
     void run('paste', () => readText(text, { ai: useAi }));
   }
 
+  function togglePaste() {
+    // flushSync: the box has to be visible before it can take focus
+    flushSync(() => setPasteOpen(!pasteOpen));
+    if (!pasteOpen) document.getElementById('start-paste')?.focus();
+  }
+
+  // Files only, so dragging text into the paste box still works
+  const hasFile = (e: DragEvent) => e.dataTransfer.types.includes('Files');
+  // On the whole section, so a near miss never makes the browser open the file
+  const drop = {
+    onDragOver: (e: DragEvent) => {
+      if (!hasFile(e)) return;
+      e.preventDefault();
+      setDrag(!busy);
+    },
+    onDragLeave: (e: DragEvent) => {
+      // dragleave also fires when the pointer moves onto a child
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false);
+    },
+    onDrop: (e: DragEvent) => {
+      if (!hasFile(e)) return;
+      e.preventDefault();
+      setDrag(false);
+      if (!busy) pickFile(e.dataTransfer.files[0]);
+    },
+  };
+
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 id="start-h" className="text-2xl font-bold tracking-tight sm:text-3xl">
         {t('Start your resume')}
       </h1>
       <Button
-        className="whitespace-normal"
+        variant="ghost"
+        className="-mx-4 whitespace-normal"
         disabled={!!busy}
         onClick={() => onCreate(exampleResume('classic', locale), t('My resume'))}
       >
@@ -120,7 +142,7 @@ export default function Start({ onCreate }: Props) {
 
   if (busy)
     return (
-      <section aria-labelledby="start-h" className={page}>
+      <section aria-labelledby="start-h" className={page} {...drop}>
         {header}
         <p role="status" className="card flex items-center gap-3 p-6 text-lg font-semibold">
           <Spinner />
@@ -129,11 +151,10 @@ export default function Start({ onCreate }: Props) {
       </section>
     );
 
-  const card = 'card flex min-w-0 flex-col gap-3 p-4 sm:p-5';
-  const title = 'flex items-center gap-2 text-lg font-semibold [&_svg]:size-5 [&_svg]:shrink-0';
+  const choice = 'flex min-w-0 flex-col items-start gap-2';
 
   return (
-    <section aria-labelledby="start-h" className={page}>
+    <section aria-labelledby="start-h" className={page} {...drop}>
       {header}
 
       {error && (
@@ -153,24 +174,8 @@ export default function Start({ onCreate }: Props) {
         </div>
       )}
 
-      <div className={`${card} sm:flex-row sm:items-center sm:gap-5`}>
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <PenLine className="mt-1 size-5 shrink-0" aria-hidden />
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold">{t('Start from scratch')}</h2>
-            <p className="text-muted">
-              {t('Add your contact details, experience, education and skills, then save as PDF.')}
-            </p>
-          </div>
-        </div>
-        <Button variant="accent" className="whitespace-normal sm:max-w-[40%]" onClick={scratch}>
-          <PenLine />
-          {t('Start from scratch')}
-        </Button>
-      </div>
-
-      {/* Above the cards: choosing a file reads it at once, so the notice has to come first */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-rule px-1 pt-2 text-[15px]">
+      {/* Above the drop area: choosing a file reads it at once, so the notice has to come first */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-[15px]">
         <p id="start-privacy" className="flex min-w-0 flex-1 basis-64 items-start gap-2 py-1">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
           {t(
@@ -193,76 +198,76 @@ export default function Start({ onCreate }: Props) {
         )}
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <div
-          className={card}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDrag(true);
-          }}
-          onDragLeave={() => setDrag(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDrag(false);
-            pickFile(e.dataTransfer.files[0]);
-          }}
+      <div
+        className={`flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-5 text-center transition-colors duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] sm:min-h-[300px] ${drag ? 'border-on-accent bg-accent' : 'border-field'}`}
+      >
+        <Upload className="size-10" aria-hidden />
+        <h2 className="text-2xl font-bold tracking-tight">{t('Upload my old CV')}</h2>
+        <p className={`max-w-md ${drag ? '' : 'text-muted'}`}>
+          {t(
+            'PDF, Word (.docx), HTML or JSON from this app, or a text file. Drop it here or choose it.',
+          )}
+        </p>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".pdf,.docx,.html,.htm,.json,.txt,.md,text/plain,text/html,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label={t('Upload my old CV')}
+          onChange={(e) => pickFile(e.target.files?.[0])}
+        />
+        <Button
+          variant="accent"
+          className={`mt-1 whitespace-normal ${drag ? 'border-on-accent' : ''}`}
+          aria-describedby="start-privacy"
+          onClick={() => fileInput.current?.click()}
         >
-          <h2 className={title}>
-            <FileUp aria-hidden />
-            {t('Upload my old CV')}
-          </h2>
-          <div
-            className={`flex flex-1 flex-col items-center justify-center gap-3 rounded-md border border-dashed p-4 text-center ${drag ? 'border-ink bg-tint' : 'border-field'}`}
+          {t('Choose a file')}
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 px-1 pt-2 sm:grid-cols-2">
+        <div className={choice}>
+          <h2 className="text-lg font-semibold">{t('Paste my details')}</h2>
+          <p className="text-muted">{t('From LinkedIn or an old CV.')}</p>
+          <Button
+            className="mt-auto whitespace-normal"
+            aria-expanded={pasteOpen}
+            aria-controls="start-paste-area"
+            onClick={togglePaste}
           >
-            <Upload className="size-8 text-muted" aria-hidden />
-            <p className="max-w-sm text-muted">
-              {t(
-                'PDF, Word (.docx), HTML or JSON from this app, or a text file. Drop it here or choose it.',
-              )}
-            </p>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".pdf,.docx,.html,.htm,.json,.txt,.md,text/plain,text/html,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="sr-only"
-              tabIndex={-1}
-              aria-label={t('Upload my old CV')}
-              onChange={(e) => pickFile(e.target.files?.[0])}
-            />
-            <Button
-              className="whitespace-normal"
-              aria-describedby="start-privacy"
-              onClick={() => fileInput.current?.click()}
-            >
-              <FileUp />
-              {t('Choose a file')}
-            </Button>
-          </div>
+            {t('Paste text')}
+          </Button>
         </div>
 
-        <div className={card}>
-          <h2 className={title}>
-            <ClipboardPaste aria-hidden />
-            {t('Paste my details')}
-          </h2>
-          <Label htmlFor="start-paste" className="text-muted">
+        <div className={choice}>
+          <h2 className="text-lg font-semibold">{t('Start from scratch')}</h2>
+          <p className="text-muted">
+            {t('Add your contact details, experience, education and skills, then save as PDF.')}
+          </p>
+          <Button className="mt-auto whitespace-normal" onClick={scratch}>
+            {t('Start from scratch')}
+          </Button>
+        </div>
+
+        <div id="start-paste-area" hidden={!pasteOpen} className="grid gap-2 sm:col-span-2">
+          <Label htmlFor="start-paste">
             {t('Paste your LinkedIn About and Experience, or an old CV.')}
           </Label>
           <Textarea
             id="start-paste"
-            rows={6}
-            className="min-h-40 flex-1"
+            rows={8}
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
           />
           <Button
             variant="primary"
-            className="whitespace-normal"
+            className="whitespace-normal sm:justify-self-start"
             aria-describedby="start-privacy"
             disabled={!pasted.trim()}
             onClick={readPaste}
           >
-            <ClipboardPaste />
             {t('Fill in my CV')}
           </Button>
         </div>

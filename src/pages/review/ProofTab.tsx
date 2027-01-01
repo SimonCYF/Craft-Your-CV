@@ -27,7 +27,7 @@ export function ProofTab({
   );
   return (
     <div className={cn('grid gap-4', issues.length && 'xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start')}>
-      <div className={cn('card p-4 sm:p-5', issues.length && 'xl:sticky xl:top-6')}>
+      <div className={cn(issues.length && 'xl:sticky xl:top-6')}>
         <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
           {issues.length
             ? t('{n} things to look at', { n: issues.length })
@@ -48,12 +48,12 @@ export function ProofTab({
         {!issues.length && cleanList}
       </div>
       {issues.length > 0 && (
-        <div className="grid min-w-0 content-start gap-4">
+        <div className="card min-w-0 divide-y divide-rule px-4 sm:px-5">
           {PROOF_CATEGORIES.map((cat) => {
             const items = issues.filter((i) => i.category === cat);
             if (!items.length) return null;
             return (
-              <section key={cat} className="card p-4 sm:p-5">
+              <section key={cat} className="py-4 sm:py-5">
                 <h3 className="flex items-center gap-2 text-lg font-semibold">
                   <span className="rounded-full bg-ink px-2.5 text-sm text-paper">{items.length}</span>
                   {t(cat)}
@@ -73,7 +73,7 @@ export function ProofTab({
                         <span className="font-bold">{i.message}</span>
                       </p>
                       {(i.where || i.quote) && (
-                        <p className="mt-1 rounded-md bg-tint px-3 py-1.5 wrap-anywhere text-muted">
+                        <p className="mt-1 wrap-anywhere text-muted">
                           {i.where && <span className="font-semibold">{i.where}</span>}
                           {i.where && i.quote ? ': ' : ''}
                           {i.quote && <em>“{i.quote}”</em>}
@@ -91,7 +91,7 @@ export function ProofTab({
             );
           })}
           {clean.length > 0 && (
-            <section className="card p-4 sm:p-5">
+            <section className="py-4 sm:py-5">
               <h3 className="text-lg font-semibold">{t('No problems found')}</h3>
               {cleanList}
             </section>
