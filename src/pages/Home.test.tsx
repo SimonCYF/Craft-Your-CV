@@ -181,5 +181,26 @@ describe('Home', () => {
       );
       expect(localStorage.getItem('cyv-sidebar')).toBe('expanded');
     });
+
+    it('is a rail on a tablet that opens over the page and closes again', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(min-width: 45rem)',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      try {
+        const { user } = setup(list);
+        const rail = screen.getByRole('button', { name: 'Expand sidebar' });
+        expect(rail).toHaveAttribute('aria-expanded', 'false');
+        await user.click(rail);
+        expect(screen.getByTestId('sidebar-scrim')).toBeInTheDocument();
+        await user.keyboard('{Escape}');
+        expect(screen.queryByTestId('sidebar-scrim')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveFocus();
+        expect(localStorage.getItem('cyv-sidebar')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 });

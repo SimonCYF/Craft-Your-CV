@@ -41,7 +41,7 @@ const dict: Record<string, string> = {
   "Design": "डिज़ाइन",
   "More options": "और विकल्प",
   "Rename section": "सेक्शन का नाम बदलें",
-  "Click any part of the CV to edit it.": "CV के किसी भी हिस्से पर क्लिक करके उसे संपादित करें।",
+  "Tap or click any part of the CV to edit it.": "CV के किसी भी हिस्से पर टैप या क्लिक करके उसे संपादित करें।",
   "One column on a white sheet with serif headings. The safe choice for job applications and printing.": "सफ़ेद पन्ने पर एक कॉलम, सेरिफ़ शीर्षक। नौकरी के आवेदन और प्रिंट के लिए सुरक्षित विकल्प।",
   "Play again": "फिर से चलाएँ",
   "Paste text": "टेक्स्ट चिपकाएँ",

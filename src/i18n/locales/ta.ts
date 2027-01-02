@@ -41,7 +41,7 @@ const dict: Record<string, string> = {
   "Design": "வடிவமைப்பு",
   "More options": "மேலும் விருப்பங்கள்",
   "Rename section": "பிரிவின் பெயரை மாற்று",
-  "Click any part of the CV to edit it.": "CV-இன் எந்தப் பகுதியையும் கிளிக் செய்து திருத்துங்கள்.",
+  "Tap or click any part of the CV to edit it.": "CV-இன் எந்தப் பகுதியையும் தட்டி அல்லது கிளிக் செய்து திருத்துங்கள்.",
   "One column on a white sheet with serif headings. The safe choice for job applications and printing.": "வெள்ளைத் தாளில் ஒரே பத்தி, செரிஃப் தலைப்புகள். வேலை விண்ணப்பத்துக்கும் அச்சுக்கும் பாதுகாப்பான தேர்வு.",
   "Play again": "மீண்டும் இயக்கு",
   "Paste text": "உரையை ஒட்டு",

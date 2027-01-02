@@ -32,13 +32,13 @@ interface Props {
   children: ReactNode;
 }
 
-/** Sidebar, phone top bar and tab bar around one page container, shared by every main page. */
+/** Sidebar (an icon rail on tablets), phone top bar and tab bar around one page container, shared by every main page. */
 export function AppShell({ current, savedCount, onNavigate, bottomNav = true, children }: Props) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelToggleRef = useRef<HTMLButtonElement>(null);
   const sb = useSidebar(toggleRef, panelToggleRef);
   const { t } = useI18n();
-  const tabBar = bottomNav && !sb.desktop;
+  const tabBar = bottomNav && !sb.wide;
   const run = (id: View | 'review') => {
     onNavigate(id);
     if (sb.panelOpen) sb.close();
@@ -46,9 +46,9 @@ export function AppShell({ current, savedCount, onNavigate, bottomNav = true, ch
 
   return (
     <div
-      className={`flex min-h-dvh flex-col bg-tint lg:grid motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-200 ${sb.rail ? 'lg:grid-cols-[64px_minmax(0,1fr)]' : 'lg:grid-cols-[272px_minmax(0,1fr)]'}`}
+      className={`flex min-h-dvh flex-col bg-tint tab:grid tab:grid-cols-[calc(4rem+env(safe-area-inset-left))_minmax(0,1fr)] motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-200 ${sb.collapsed ? '' : 'lg:grid-cols-[272px_minmax(0,1fr)]'}`}
     >
-      {!sb.desktop && (
+      {!sb.wide && (
         <div className="on-ink flex items-center gap-3 bg-ink px-2 py-1 text-paper">
           <button
             ref={toggleRef}
@@ -70,17 +70,17 @@ export function AppShell({ current, savedCount, onNavigate, bottomNav = true, ch
         <div
           data-testid="sidebar-scrim"
           aria-hidden
-          className="fixed inset-0 z-30 bg-scrim/60 lg:hidden"
+          className="fade fixed inset-0 z-30 bg-scrim/60"
           onClick={sb.close}
         />
       )}
       <aside
         id="home-sidebar"
-        className={`on-ink overflow-hidden bg-ink text-paper lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${sb.panelOpen ? 'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:flex max-lg:w-72 max-lg:max-w-[85vw] max-lg:flex-col max-lg:overflow-y-auto' : 'max-lg:hidden'}`}
+        className={`on-ink flex-col overflow-y-auto overscroll-contain bg-ink pl-[env(safe-area-inset-left)] text-paper ${sb.panelOpen ? 'drawer fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw]' : 'hidden tab:sticky tab:top-0 tab:flex tab:h-dvh'}`}
         aria-label={t('Home menu')}
       >
         <div
-          className={`flex items-center justify-between gap-2 px-3 pt-4 ${sb.rail ? 'lg:flex-col lg:px-2' : 'lg:px-4 lg:pt-5'}`}
+          className={`flex items-center justify-between gap-2 pt-4 ${sb.rail ? 'flex-col px-2' : 'px-3 lg:px-4 lg:pt-5'}`}
         >
           <p className="text-lg font-extrabold">
             <span className="text-accent">CV</span>
@@ -90,9 +90,9 @@ export function AppShell({ current, savedCount, onNavigate, bottomNav = true, ch
             ref={panelToggleRef}
             type="button"
             aria-label={t(sb.rail ? 'Expand sidebar' : 'Collapse sidebar')}
-            aria-expanded={sb.desktop ? !sb.collapsed : true}
+            aria-expanded={!sb.rail}
             aria-controls="home-sidebar"
-            onClick={() => (sb.desktop ? sb.setCollapsed(!sb.collapsed) : sb.close())}
+            onClick={() => (sb.desktop ? sb.setCollapsed(!sb.collapsed) : sb.panelOpen ? sb.close() : sb.open())}
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-ink-hover"
           >
             {sb.rail ? (
@@ -103,7 +103,7 @@ export function AppShell({ current, savedCount, onNavigate, bottomNav = true, ch
           </button>
         </div>
         <nav
-          className={`flex flex-col gap-1 px-3 py-3 lg:mt-2 lg:flex-1 ${sb.rail ? 'lg:px-2' : ''}`}
+          className={`flex flex-col gap-1 py-3 tab:flex-1 lg:mt-2 ${sb.rail ? 'px-2' : 'px-3'}`}
         >
           {NAV.map((n) => {
             const on = n.id === current;
@@ -145,7 +145,7 @@ export function AppShell({ current, savedCount, onNavigate, bottomNav = true, ch
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col" inert={sb.panelOpen || undefined}>
+      <div className="flex min-w-0 flex-1 flex-col pr-[env(safe-area-inset-right)] tab:col-start-2 tab:row-start-1" inert={sb.panelOpen || undefined}>
         <main
           className={cn(
             'mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-5 sm:px-6 lg:px-8 lg:py-8',

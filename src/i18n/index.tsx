@@ -79,14 +79,14 @@ export function LanguageSelect({ className, compact }: { className?: string; com
   const { locale, setLocale, t } = useI18n();
   const select = (
     <select aria-label={t('Language')} value={locale} onChange={(e) => setLocale(e.target.value as LocaleId)}
-      className={cn(className, compact && 'max-sm:absolute max-sm:inset-0 max-sm:opacity-0')}>
+      className={cn(className, compact && 'max-lg:absolute max-lg:inset-0 max-lg:opacity-0')}>
       {LOCALES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
     </select>
   );
   if (!compact) return select;
   return (
-    <span className="relative grid shrink-0 place-items-center rounded-md outline-accent max-sm:size-11 max-sm:has-[:focus-visible]:outline-3">
-      <Globe className="size-5 sm:hidden" aria-hidden />
+    <span className="relative grid shrink-0 place-items-center rounded-md outline-accent max-lg:size-11 max-lg:has-[:focus-visible]:outline-3">
+      <Globe className="size-5 lg:hidden" aria-hidden />
       {select}
     </span>
   );

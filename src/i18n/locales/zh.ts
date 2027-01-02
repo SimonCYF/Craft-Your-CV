@@ -41,7 +41,7 @@ const dict: Record<string, string> = {
   "Design": "设计",
   "More options": "更多选项",
   "Rename section": "重命名部分",
-  "Click any part of the CV to edit it.": "点击简历的任意部分即可编辑。",
+  "Tap or click any part of the CV to edit it.": "轻点或点击简历的任意部分即可编辑。",
   "One column on a white sheet with serif headings. The safe choice for job applications and printing.": "白色纸张上的单栏排版，标题使用衬线字体。求职和打印的稳妥选择。",
   "Play again": "重新播放",
   "Paste text": "粘贴文本",

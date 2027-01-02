@@ -347,6 +347,7 @@ export default function Review({ list, initialId, onNavigate, onCreate, onUpdate
             {step === 2 && (
               <>
                 <Tabs
+                  variant="grid"
                   label={t('Review results')}
                   value={tab}
                   onChange={setTab}

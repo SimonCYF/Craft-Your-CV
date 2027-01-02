@@ -13,8 +13,8 @@ import { useToast } from '@/lib/toast';
 
 /* The form pieces the editor is built from: a labelled field, a collapsible panel, lists you can drag into order. */
 
-export function Field({ label, value, onChange, hint, placeholder, multiline, rows = 3, type = 'text', className }: {
-  label: string; value: string; onChange: (v: string) => void; hint?: string; /** grey example text; never saved */ placeholder?: string; multiline?: boolean; rows?: number; type?: string; className?: string;
+export function Field({ label, value, onChange, hint, placeholder, multiline, rows = 3, type = 'text', autoComplete = 'off', className }: {
+  label: string; value: string; onChange: (v: string) => void; hint?: string; /** grey example text; never saved */ placeholder?: string; multiline?: boolean; rows?: number; type?: string; /** lets the phone offer the person's own details */ autoComplete?: string; className?: string;
 }) {
   const id = useId();
   const describedBy = hint ? id + '-h' : undefined;
@@ -24,7 +24,7 @@ export function Field({ label, value, onChange, hint, placeholder, multiline, ro
       {hint ? <p id={id + '-h'} className="text-sm text-muted">{hint}</p> : null}
       {multiline
         ? <Textarea id={id} rows={rows} value={value} placeholder={placeholder} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />
-        : <Input id={id} type={type} autoComplete="off" placeholder={placeholder} value={value} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />}
+        : <Input id={id} type={type} autoComplete={autoComplete} placeholder={placeholder} value={value} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />}
     </div>
   );
 }
@@ -122,20 +122,20 @@ function Panel({ index, title, children, defaultOpen, actions, handle, onOpen }:
   return (
     <div data-entry={index} className="scroll-mt-20 border-b border-rule">
       <div className="flex items-center gap-0.5">
-        {handle}
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { setOpen(!open); if (!open) onOpen?.(); }}
-          className={cn('flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md pl-1 text-left text-base hover:bg-paper', open ? 'font-bold' : 'font-medium')}>
+          className={cn('flex -ml-1 min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md pl-1 text-left text-base hover:bg-paper', open ? 'font-bold' : 'font-medium')}>
           {open ? <Minus className="size-4 shrink-0 text-muted" aria-hidden /> : <Plus className="size-4 shrink-0 text-muted" aria-hidden />}
           <span className="truncate">{title}</span>
         </button>
         {actions}
+        {handle}
       </div>
       <div id={id} hidden={!open} className="grid grid-cols-1 gap-3.5 pb-8 pt-1">{open ? children : null}</div>
     </div>
   );
 }
 
-/** One row of the editor's list: press the title to open its form below. Drag handle and remove sit beside it, quietly. */
+/** One row of the editor's list: press the title to open its form below. Remove and the drag handle sit after it, so titles line up with the fields below. */
 export function AccordionRow({ id, title, status, open, onToggle, handle, actions, children }: {
   id: string; title: string; status: string; open: boolean; onToggle: () => void; handle?: ReactNode; actions?: ReactNode; children: ReactNode;
 }) {
@@ -143,9 +143,8 @@ export function AccordionRow({ id, title, status, open, onToggle, handle, action
   return (
     <div id={id} className="scroll-mt-20 border-b border-rule">
       <div className="flex items-center gap-0.5 py-1">
-        {handle ?? <span className="w-9 shrink-0 pointer-coarse:w-11" aria-hidden />}
         <h2 className="flex min-w-0 flex-1">
-          <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-2 text-left hover:bg-paper">
+          <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="-ml-1 flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-2 text-left hover:bg-paper">
             <span className="min-w-0 flex-1">
               <span className={cn('block truncate font-bold', open && 'text-xl')}>{title}</span>
               <span className="block truncate text-sm font-normal text-muted">{status}</span>
@@ -154,8 +153,9 @@ export function AccordionRow({ id, title, status, open, onToggle, handle, action
           </button>
         </h2>
         {actions}
+        {handle}
       </div>
-      <div id={panel} data-body hidden={!open} className="grid grid-cols-1 gap-3.5 pb-6 pt-2 sm:pl-10.5 sm:pointer-coarse:pl-12.5">{open ? children : null}</div>
+      <div id={panel} data-body hidden={!open} className="grid grid-cols-1 gap-3.5 pb-6 pt-2">{open ? children : null}</div>
     </div>
   );
 }
@@ -239,13 +239,13 @@ export function BulletsEditor({ label, hint, placeholder, items: stored, onChang
       <Sortable ids={ids} onMove={(from, to) => restamp(moved(items, from, to))}>
         {items.map((text, i) => (
           <SortableRow key={ids[i]} id={ids[i]} className="flex items-start gap-0.5">
-            {!starter && <DragHandle what={t('bullet {n}', { n: i + 1 })} />}
             <Textarea
               rows={1}
+              enterKeyHint="next"
               value={text}
               placeholder={placeholder}
               aria-label={t('Bullet {n}', { n: i + 1 })}
-              className="min-h-11 [field-sizing:content]"
+              className={cn('[field-sizing:content]', starter ? 'min-h-11' : 'min-h-20 pointer-coarse:min-h-22')}
               onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addAfter(i); }
@@ -260,12 +260,13 @@ export function BulletsEditor({ label, hint, placeholder, items: stored, onChang
                 restamp(next);
               }}
             />
-            {!starter && <RemoveButton what={t('bullet {n}', { n: i + 1 })} onRemove={() => {
+            {/* Stacked beside the box, so the text keeps the width on a phone */}
+            {!starter && <div className="flex shrink-0 flex-col items-center"><DragHandle what={t('bullet {n}', { n: i + 1 })} /><RemoveButton what={t('bullet {n}', { n: i + 1 })} onRemove={() => {
               restamp(items.filter((_, j) => j !== i));
               say(t('Removed bullet {n}', { n: i + 1 }), { action: { label: t('Undo'), onClick: () => {
                 const now = live.current.items.slice(); now.splice(Math.min(i, now.length), 0, text); setStamp((n) => n + 1); live.current.onChange(now);
               } }, duration: 8000 });
-            }} />}
+            }} /></div>}
           </SortableRow>
         ))}
       </Sortable>

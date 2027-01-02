@@ -243,7 +243,7 @@ export default function Home({ list: all, onCreate, onOpen, onRemove, onReview, 
                 </div>
                 {/* The sheet runs off the hero's bottom edge, so the caption and "Play again" sit above it */}
                 <div ref={measure} className="min-w-0 max-lg:max-h-80 max-lg:overflow-hidden lg:-mb-16 lg:self-end">
-                  <p className="mb-1 text-center text-sm text-on-ink-muted">
+                  <p className="mb-1 text-balance text-center text-sm text-on-ink-muted">
                     {t('Example CV. Yellow marks what a recruiter reads first.')}
                   </p>
                   <div className="flex justify-center [&_button:hover]:bg-ink-hover [&_button:hover]:text-paper [&_button]:order-first [&_button]:text-on-ink-muted">
@@ -378,7 +378,7 @@ function TailorDialog({
             <Label htmlFor="tailor-ad">{t('Job advert (optional)')}</Label>
             <Textarea id="tailor-ad" value={ad} onChange={(e) => setAd(e.target.value)} rows={4} maxLength={20000} />
           </div>
-          <label className="flex items-start gap-2 text-[15px]">
+          <label className="flex min-h-11 items-start gap-2 py-2 text-[15px]">
             <input
               type="checkbox"
               className="mt-1 size-5 accent-ink"

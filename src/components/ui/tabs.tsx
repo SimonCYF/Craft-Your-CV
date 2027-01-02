@@ -15,6 +15,11 @@ const LOOK = {
     list: 'no-scrollbar flex gap-1 overflow-x-auto',
     tab: 'flex-1 px-3.5 text-[15px]',
   },
+  /** Two by two on phones, so no tab hides off-screen; one row when there is room */
+  grid: {
+    list: 'grid grid-cols-2 gap-1 sm:flex sm:flex-wrap',
+    tab: 'px-2 text-[15px] max-sm:min-w-0 max-sm:whitespace-normal sm:flex-1 sm:px-3.5',
+  },
   /** Equal widths with the icon above the label */
   stack: {
     list: 'grid auto-cols-fr grid-flow-col gap-1',

@@ -41,7 +41,7 @@ const dict: Record<string, string> = {
   "Design": "Reka bentuk",
   "More options": "Lagi pilihan",
   "Rename section": "Namakan semula bahagian",
-  "Click any part of the CV to edit it.": "Klik mana-mana bahagian CV untuk mengeditnya.",
+  "Tap or click any part of the CV to edit it.": "Ketik atau klik mana-mana bahagian CV untuk mengeditnya.",
   "One column on a white sheet with serif headings. The safe choice for job applications and printing.": "Satu lajur pada helaian putih dengan tajuk serif. Pilihan selamat untuk permohonan kerja dan cetakan.",
   "Play again": "Main semula",
   "Paste text": "Tampal teks",

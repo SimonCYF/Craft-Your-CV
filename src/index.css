@@ -10,6 +10,7 @@
   --color-accent: #f2d11a;
   --color-accent-hover: #f7dd4c;
   --color-muted: #4d4d4d;
+  --color-hint: #6f6f6f; /* placeholders: 5:1 on paper, clearly lighter than typed text */
   --color-rule: #e2e2dc;
   --color-field: #85857f; /* input outlines: 3:1 on paper */
   --color-good: #047857;
@@ -21,6 +22,7 @@
   --color-guide: #d33333;
   --color-scrim: #262626;
   --color-shadow: #000000;
+  --breakpoint-tab: 45rem; /* iPad mini portrait and landscape phones: room for two panes */
   --font-sans: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius-sm: 8px;
   --radius-md: 10px;
@@ -41,6 +43,7 @@
   --color-tint: #121212;
   --color-sand: #2e2c1a;
   --color-muted: #b0b0b0;
+  --color-hint: #969696;
   --color-rule: #383838;
   --color-field: #7d7d7d;
   --color-good: #34d399;
@@ -63,7 +66,7 @@
   .on-ink :focus-visible { outline-color: var(--color-accent); }
   /* Anything on a yellow surface keeps dark text in both themes */
   .bg-accent { color: var(--color-on-accent); }
-  button { cursor: pointer; }
+  button { cursor: pointer; touch-action: manipulation; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 }
 
@@ -76,6 +79,8 @@
 }
 /* Bars fixed to the bottom of a phone screen: clear the home indicator */
 @utility pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+/* Landscape phones: clear the notch on either side */
+@utility px-safe { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 @utility no-scrollbar { scrollbar-width: none; }
 
 /* iOS zooms the page when a focused control is smaller than 16px. Outside a layer on purpose, so it beats text-sm etc. */
@@ -93,6 +98,8 @@ h1, h2, h3 { text-wrap: balance; }
 /* Dialogs: a sheet from the bottom on phones, a soft fade on larger screens. */
 @keyframes sheet { from { transform: translateY(100%); } }
 @keyframes fade { from { opacity: 0; } }
+@keyframes drawer { from { transform: translateX(-100%); } }
+.drawer { animation: drawer 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .fade { animation: fade 180ms ease-out; }
 .sheet { animation: fade 180ms ease-out; }
 @media (width < 40rem) { .sheet { animation: sheet 280ms cubic-bezier(0.16, 1, 0.3, 1); } }

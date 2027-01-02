@@ -132,7 +132,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
     target?.focus({ preventScroll: true });
   }, [jump]);   // eslint-disable-line react-hooks/exhaustive-deps
   /* Show on the CV what was just opened in the form, unless the preview is the hidden pane of a small screen */
-  const reveal = (part: CvPart) => { if (!window.matchMedia?.('(max-width: 1023px)').matches) preview.current?.reveal(part); };
+  const reveal = (part: CvPart) => { if (!window.matchMedia?.('(width < 45rem)').matches) preview.current?.reveal(part); };
   const toggleRow = (id: string) => {
     const next = openRow === id ? null : id;
     setOpenRow(next);
@@ -186,10 +186,10 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
   const contactFields = (
     <div className="@container">
       <div className="grid grid-cols-1 items-end gap-3.5 @[25rem]:grid-cols-2">
-        <Field className={cn('col-span-full', !quickStep && '@lg:col-span-1')} label={t('Full name')} placeholder={t('Your first and last name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
-        {!quickStep && <Field className="col-span-full @lg:col-span-1" label={t('Job title')} hint={t('Short. For example: Graphic Designer.')} value={p.title} onChange={(title) => setProfile({ title })} />}
-        <Field className="col-span-full @lg:col-span-1" label={t('Email')} placeholder="name@email.com" type="email" value={p.email} onChange={(email) => setProfile({ email })} />
-        <Field label={t('Phone (optional)')} type="tel" value={p.phone} onChange={(phone) => setProfile({ phone })} />
+        <Field className={cn('col-span-full', !quickStep && '@lg:col-span-1')} label={t('Full name')} autoComplete="name" placeholder={t('Your first and last name')} value={p.fullName} onChange={(fullName) => setProfile({ fullName })} />
+        {!quickStep && <Field className="col-span-full @lg:col-span-1" label={t('Job title')} autoComplete="organization-title" hint={t('Short. For example: Graphic Designer.')} value={p.title} onChange={(title) => setProfile({ title })} />}
+        <Field className="col-span-full @lg:col-span-1" label={t('Email')} placeholder="name@email.com" type="email" autoComplete="email" value={p.email} onChange={(email) => setProfile({ email })} />
+        <Field label={t('Phone (optional)')} type="tel" autoComplete="tel" value={p.phone} onChange={(phone) => setProfile({ phone })} />
         <Field className="@lg:col-span-full" label={t('City, country')} placeholder="Kuala Lumpur, Malaysia" value={p.location} onChange={(location) => setProfile({ location })} />
       </div>
     </div>
@@ -197,14 +197,14 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
 
   return (
     <div className="flex h-dvh flex-col bg-tint">
-      <header className="on-ink flex min-h-15 items-center gap-1.5 bg-ink px-3 py-2 text-paper sm:gap-3 sm:px-4">
+      <header className="on-ink flex min-h-15 items-center gap-1.5 bg-ink py-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-paper sm:gap-3">
         <Button variant="ghost" size="sm" className="shrink-0 text-paper hover:bg-ink-hover max-sm:size-11 max-sm:px-0" onClick={onBack}><ArrowLeft /><span className="max-sm:sr-only">{t('My resumes')}</span></Button>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           <label htmlFor="resume-name" className="sr-only">{t('Name of this resume (only you see it)')}</label>
           <Input id="resume-name" value={item.name} onChange={(e) => onChange({ name: e.target.value })} className="min-w-0 max-w-72 border-ink-hover bg-ink-hover font-bold text-paper sm:min-w-24" />
-          <p role="status" className={cn('flex min-w-0 items-center gap-1.5 text-sm md:shrink-0 [&_svg]:shrink-0', saveState === 'failed' ? 'font-bold text-accent' : 'text-on-ink-muted')}>
+          <p role="status" className={cn('flex min-w-0 items-center gap-1.5 text-sm lg:shrink-0 [&_svg]:shrink-0', saveState === 'failed' ? 'font-bold text-accent' : 'text-on-ink-muted')}>
             {saveState === 'saved' ? <Check className="size-4" aria-hidden /> : saveState === 'saving' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <AlertTriangle className="size-4" aria-hidden />}
-            <span className="sr-only md:not-sr-only md:truncate">{t(SAVE_TEXT[saveState])}</span>
+            <span className="sr-only lg:not-sr-only lg:truncate">{t(SAVE_TEXT[saveState])}</span>
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -212,7 +212,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
           {quickStep ? (
             <Button size="sm" variant="accent" className="max-sm:size-11 max-sm:px-0" onClick={print}><Printer /><span className="max-sm:sr-only">{t('Save as PDF')}</span></Button>
           ) : <>
-            <Button size="sm" className="border-paper/40 bg-transparent text-paper hover:bg-paper hover:text-ink max-lg:hidden" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>
+            <Button size="sm" className="border-paper/40 bg-transparent text-paper hover:bg-paper hover:text-ink max-tab:hidden" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>
             <DownloadMenu formats={formats} />
           </>}
         </div>
@@ -240,8 +240,8 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
         </div>
       ) : null}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
-        <div ref={formPane} className={cn('relative min-h-0 overflow-y-auto bg-tint pb-10 lg:border-r lg:border-rule lg:pb-16', pane === 'preview' && 'hidden lg:block')}>
+      <div className="px-safe grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] tab:grid-cols-[45%_minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
+        <div ref={formPane} className={cn('relative min-h-0 overflow-y-auto overscroll-contain bg-tint pb-10 tab:border-r tab:border-rule lg:pb-16', pane === 'preview' && 'hidden tab:block')}>
           {!quickStep && (
             <div className="sticky top-0 z-20 bg-tint px-3 py-3 sm:px-4">
               <Tabs label={`${t('Content')} / ${t('Design')}`} value={tab} onChange={(id) => { setTab(id); if (formPane.current) formPane.current.scrollTop = 0; }} className="mx-auto max-w-3xl"
@@ -300,7 +300,7 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
               <Button size="sm" onClick={goNext}>{t(hint.action)}</Button>
             </div>
           ) : null}
-          <p className="pb-1 text-sm text-muted">{t('Click any part of the CV to edit it.')}</p>
+          <p className="pb-1 text-sm text-muted max-tab:hidden">{t('Tap or click any part of the CV to edit it.')}</p>
 
           <AccordionRow id="group-details" title={t('Your details')} status={[p.fullName, p.email].filter((x) => x.trim()).join(' · ') || t('Empty')} open={openRow === 'details'} onToggle={() => toggleRow('details')}>
             {contactFields}
@@ -360,10 +360,10 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
           </div>
         </div>
 
-        <div className={cn('flex min-h-0 flex-col', pane === 'edit' && 'hidden lg:flex')}>
+        <div className={cn('flex min-h-0 flex-col', pane === 'edit' && 'hidden tab:flex')}>
           {/* On the narrowest phones the count and fit button stack: room is kept for both, so nothing jumps when the count arrives */}
-          <div className={cn('flex min-h-15 items-center gap-2 border-b border-rule bg-paper px-3 py-2 sm:px-4', pageHeight && !limit && 'max-[359px]:min-h-26')}>
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+          <div className={cn('flex min-h-15 items-start gap-2 border-b xl:items-center border-rule bg-paper px-3 py-2 sm:px-4', pageHeight && !limit && 'max-[359px]:min-h-26')}>
+            <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
             {pageHeight && pages !== null ? (
               <p title={t('Estimate. Save as PDF shows the exact pages.')} className={cn('rounded-lg px-3 py-1 text-sm font-semibold', pages > 2 ? 'bg-accent text-on-accent' : 'bg-tint text-ink')}>
                 {pages > 2 ? t('About {n} pages: too long. Aim for one or two.', { n: pages }) : pages === 1 ? t('About 1 page') : t('About {n} pages', { n: pages })}
@@ -384,13 +384,14 @@ export default function Editor({ item, saveState, onChange, onBack, onReview, in
                 <Button size="sm" title={t('Phone')} className="max-xl:min-w-11 max-xl:px-2" variant={phone ? 'primary' : 'ghost'} aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone /><span className="max-xl:sr-only">{t('Phone')}</span></Button>
               </div>
           </div>
+          <p className="bg-tint px-3 pt-2 text-center text-sm text-muted tab:hidden">{t('Tap or click any part of the CV to edit it.')}</p>
           {/* The gap above the sheet is padding here, so Preview's own measuring and scaling are untouched */}
-          <div className={cn('flex min-h-0 flex-1 bg-tint', pageView && pageHeight && !phone && 'pt-4')}><Preview ref={preview} html={html} phone={phone} pageView={pageView} pageHeight={pageHeight} onMeasure={setPages} onPick={onPick} /></div>
+          <div className={cn('flex min-h-0 flex-1 bg-tint', pageView && pageHeight && !phone && 'pt-2 tab:pt-4')}><Preview ref={preview} html={html} phone={phone} pageView={pageView} pageHeight={pageHeight} onMeasure={setPages} onPick={onPick} /></div>
         </div>
       </div>
 
       {/* Small screens: switch between the form and the preview from the bottom, within thumb reach */}
-      <div className="flex items-stretch gap-2 border-t border-rule bg-paper px-3 pt-2 pb-safe lg:hidden">
+      <div className="flex items-stretch gap-2 border-t border-rule bg-paper px-3 pt-2 pb-safe tab:hidden">
         <Tabs variant="stack" label={t('Edit or preview')} value={pane} onChange={setPane} className="min-w-0 flex-1"
           items={[{ id: 'edit', label: t('Edit'), icon: PencilLine }, { id: 'preview', label: t('Preview'), icon: Eye }]} />
         {!quickStep && <Button className="h-auto max-w-[40%] flex-col gap-0.5 whitespace-normal px-3 text-center text-sm leading-tight" onClick={onReview}><ClipboardCheck />{t('Review')}</Button>}
